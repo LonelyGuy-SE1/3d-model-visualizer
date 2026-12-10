@@ -1,0 +1,99 @@
+<?xml version="1.0" ?>
+<sdf version="1.8">
+  <world name="campus_test">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 12 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.4 0.3 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane><normal>0 0 1</normal><size>60 60</size></plane>
+          </geometry>
+          <surface>
+            <friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane><normal>0 0 1</normal><size>60 60</size></plane>
+          </geometry>
+          <material>
+            <ambient>0.55 0.57 0.60 1</ambient>
+            <diffuse>0.65 0.67 0.70 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Simple 16m x 16m campus courtyard walls & obstacles for SLAM + Nav2 testing -->
+    <model name="courtyard_walls">
+      <static>true</static>
+      <link name="walls">
+        <collision name="north_c"><pose>0 8 0.75 0 0 0</pose><geometry><box><size>16 0.3 1.5</size></box></geometry></collision>
+        <visual name="north_v"><pose>0 8 0.75 0 0 0</pose><geometry><box><size>16 0.3 1.5</size></box></geometry></visual>
+
+        <collision name="south_c"><pose>0 -8 0.75 0 0 0</pose><geometry><box><size>16 0.3 1.5</size></box></geometry></collision>
+        <visual name="south_v"><pose>0 -8 0.75 0 0 0</pose><geometry><box><size>16 0.3 1.5</size></box></geometry></visual>
+
+        <collision name="east_c"><pose>8 0 0.75 0 0 0</pose><geometry><box><size>0.3 16 1.5</size></box></geometry></collision>
+        <visual name="east_v"><pose>8 0 0.75 0 0 0</pose><geometry><box><size>0.3 16 1.5</size></box></geometry></visual>
+
+        <collision name="west_c"><pose>-8 0 0.75 0 0 0</pose><geometry><box><size>0.3 16 1.5</size></box></geometry></collision>
+        <visual name="west_v"><pose>-8 0 0.75 0 0 0</pose><geometry><box><size>0.3 16 1.5</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <model name="pillar_1">
+      <static>true</static>
+      <pose>3.0 2.0 0.75 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.4</radius><length>1.5</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.4</radius><length>1.5</length></cylinder></geometry>
+          <material><ambient>0.75 0.35 0.25 1</ambient><diffuse>0.75 0.35 0.25 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="pillar_2">
+      <static>true</static>
+      <pose>3.0 -2.5 0.75 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.0 1.4 1.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.0 1.4 1.5</size></box></geometry>
+          <material><ambient>0.25 0.50 0.75 1</ambient><diffuse>0.25 0.50 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_divider">
+      <static>true</static>
+      <pose>-2.5 2.5 0.75 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>4.0 0.3 1.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>4.0 0.3 1.5</size></box></geometry>
+          <material><ambient>0.45 0.45 0.48 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

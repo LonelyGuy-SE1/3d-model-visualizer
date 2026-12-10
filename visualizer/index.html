@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Campus AMR — 3D CAD &amp; Nav2 Visualizer</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Command Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <div>
+            <div class="brand-title">Campus AMR Visualizer</div>
+            <div class="brand-sub">6-Wheel Mid-Drive Platform • ROS 2 Jazzy + Gazebo Harmonic + Nav2</div>
+          </div>
+        </div>
+
+        <div class="cam-presets" role="group" aria-label="Camera Presets">
+          <button class="pill active" data-cam="iso">Iso</button>
+          <button class="pill" data-cam="front">Front (+X)</button>
+          <button class="pill" data-cam="side">Side (+Y)</button>
+          <button class="pill" data-cam="top">Top (+Z)</button>
+          <button class="pill" data-cam="rear">Rear (-X)</button>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="segmented" role="group" aria-label="Payload Mode">
+            <button id="btn-empty" class="seg-btn active">Unloaded (40.2 kg)</button>
+            <button id="btn-loaded" class="seg-btn">+40 kg Payload (80.2 kg)</button>
+          </div>
+          <a class="btn-download" href="./campus_amr_assembly.step" download>Download .STEP</a>
+        </div>
+      </header>
+
+      <!-- Main 3-Pane Workspace -->
+      <main class="workspace">
+        <!-- Left Sidebar: Subsystems & Simulation Overlays -->
+        <aside class="panel panel-left">
+          <section class="panel-section">
+            <h2>Subsystems</h2>
+            <div id="part-toggles" class="toggle-list"></div>
+          </section>
+
+          <section class="panel-section">
+            <h2>CAD Controls</h2>
+            <label class="slider-row">
+              <div class="slider-head">
+                <span>Exploded View</span>
+                <span id="explode-val" class="mono">0%</span>
+              </div>
+              <input id="explode-slider" type="range" min="0" max="100" value="0" />
+            </label>
+
+            <label class="slider-row">
+              <div class="slider-head">
+                <span>Wheel Drive Test</span>
+                <span id="speed-val" class="mono">0.0 km/h</span>
+              </div>
+              <input id="speed-slider" type="range" min="0" max="50" value="0" />
+            </label>
+
+            <label class="check-row">
+              <input id="chk-wireframe" type="checkbox" />
+              <span>Wireframe / X-Ray</span>
+            </label>
+          </section>
+
+          <section class="panel-section">
+            <h2>ROS 2 &amp; Nav2 Overlays</h2>
+            <label class="check-row">
+              <input id="chk-sensors" type="checkbox" checked />
+              <span>Sensor FOVs (LiDAR, OAK-D, ToF)</span>
+            </label>
+            <label class="check-row">
+              <input id="chk-nav2" type="checkbox" checked />
+              <span>Nav2 Footprint &amp; Inflation (0.65 m)</span>
+            </label>
+            <label class="check-row">
+              <input id="chk-tf" type="checkbox" />
+              <span>URDF TF Frames (X/Y/Z)</span>
+            </label>
+            <label class="check-row">
+              <input id="chk-dims" type="checkbox" />
+              <span>Dimension Envelope (800×618×607 mm)</span>
+            </label>
+          </section>
+        </aside>
+
+        <!-- Center 3D Viewport -->
+        <section class="viewport-wrap">
+          <div id="canvas-container"></div>
+
+          <div id="loading-overlay" class="loading-overlay">
+            <div class="spinner"></div>
+            <div>Loading STL CAD Assemblies...</div>
+          </div>
+
+          <div class="hud-bottom-left">
+            <span class="hud-chip">LMB: Orbit</span>
+            <span class="hud-chip">RMB: Pan</span>
+            <span class="hud-chip">Scroll: Zoom</span>
+            <span class="hud-chip">Click part: Inspect</span>
+          </div>
+
+          <div class="hud-bottom-right">
+            <span class="hud-chip mono">Frame: base_footprint (Z-up, +X fwd)</span>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Part Inspector & Specs -->
+        <aside class="panel panel-right">
+          <section class="panel-section">
+            <h2>Part Inspector</h2>
+            <div id="inspector-card" class="inspector-card">
+              <div class="insp-badge">Overview</div>
+              <h3>Smart Campus AMR</h3>
+              <p class="insp-desc">
+                Click any 3D subsystem to inspect its CAD dimensions, material spec, URDF link, and ROS 2 sensor topics.
+              </p>
+              <div class="kv-grid">
+                <div><span>Envelope</span><strong>800 × 618 × 607 mm</strong></div>
+                <div><span>Clearance</span><strong>125 mm (UHMWPE skid)</strong></div>
+                <div><span>Drive Track</span><strong>556 mm (250 mm wheels)</strong></div>
+                <div><span>Target Speed</span><strong>3–5 km/h (1.2 m/s Nav2)</strong></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel-section">
+            <h2>Mass &amp; Kinematics</h2>
+            <div class="kv-grid">
+              <div><span>Total Mass</span><strong id="spec-mass">40.2 kg</strong></div>
+              <div><span>Payload Cap</span><strong>40.0 kg (40L Bin)</strong></div>
+              <div><span>Motors</span><strong>2× 250W 24V (40 Nm/wh)</strong></div>
+              <div><span>Battery</span><strong>25.6V 36Ah LiFePO4</strong></div>
+              <div><span>Compute</span><strong>Jetson Orin Nano + Pixhawk 6C</strong></div>
+              <div><span>MCU Bridge</span><strong>ESP32-S3 (micro-ROS)</strong></div>
+            </div>
+          </section>
+
+          <section class="panel-section">
+            <h2>URDF Links &amp; ROS 2 Topics</h2>
+            <ul class="topic-list mono">
+              <li><span>/scan</span><em>sensor_msgs/LaserScan</em></li>
+              <li><span>/camera/image_raw</span><em>sensor_msgs/Image</em></li>
+              <li><span>/camera/points</span><em>sensor_msgs/PointCloud2</em></li>
+              <li><span>/imu/data</span><em>sensor_msgs/Imu</em></li>
+              <li><span>/odom</span><em>nav_msgs/Odometry</em></li>
+              <li><span>/cmd_vel</span><em>geometry_msgs/Twist</em></li>
+            </ul>
+          </section>
+
+          <section class="panel-section">
+            <h2>STL Mesh Exports</h2>
+            <div id="mesh-links" class="mesh-links"></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
