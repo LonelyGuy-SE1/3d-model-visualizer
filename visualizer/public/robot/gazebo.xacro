@@ -9,8 +9,11 @@
     <kd>100.0</kd>
   </gazebo>
 
-  <!-- Near-frictionless corner support casters (prevents lateral scrubbing) -->
+  <!-- Near-frictionless corner support casters (preserveFixedJoint keeps caster_link separate from base_link) -->
   <xacro:macro name="caster_physics" params="name">
+    <gazebo reference="${name}_caster_joint">
+      <preserveFixedJoint>true</preserveFixedJoint>
+    </gazebo>
     <gazebo reference="${name}_caster_link">
       <mu1>0.001</mu1>
       <mu2>0.001</mu2>
@@ -73,7 +76,7 @@
     </plugin>
   </gazebo>
 
-  <!-- Unitree 4D LiDAR L2: 3D 360x96 deg PointCloud2 (/lidar/points) + 2D horizontal slice (/scan) -->
+  <!-- Unitree 4D LiDAR L2: 3D 246x96 deg PointCloud2 (-20 to +76 deg, front/sides) + 2D 360 deg horizontal slice (/scan) -->
   <gazebo reference="lidar_link">
     <sensor name="lidar_l2_3d" type="gpu_lidar">
       <pose>0 0 0 0 0 0</pose>
@@ -87,14 +90,14 @@
           <horizontal>
             <samples>360</samples>
             <resolution>1</resolution>
-            <min_angle>-3.14159265</min_angle>
-            <max_angle>3.14159265</max_angle>
+            <min_angle>-2.15</min_angle>
+            <max_angle>2.15</max_angle>
           </horizontal>
           <vertical>
             <samples>24</samples>
             <resolution>1</resolution>
-            <min_angle>-0.05236</min_angle>
-            <max_angle>1.62316</max_angle>
+            <min_angle>-0.35</min_angle>
+            <max_angle>1.32</max_angle>
           </vertical>
         </scan>
         <range>
@@ -146,7 +149,7 @@
     </sensor>
   </gazebo>
 
-  <!-- RGB-D Depth Camera -->
+  <!-- RGB-D Depth Camera (optical frame for image_raw, depth_image_raw, RTAB-Map / depth_image_proc) -->
   <gazebo reference="camera_link">
     <sensor name="oakd_lite" type="rgbd_camera">
       <pose>0 0 0 0 0 0</pose>
@@ -154,7 +157,7 @@
       <update_rate>15</update_rate>
       <always_on>true</always_on>
       <visualize>false</visualize>
-      <gz_frame_id>camera_link</gz_frame_id>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
       <camera>
         <horizontal_fov>1.204</horizontal_fov>
         <image>

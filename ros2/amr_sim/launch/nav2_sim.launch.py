@@ -14,20 +14,23 @@ def generate_launch_description():
 
     use_slam = LaunchConfiguration("slam")
     payload_mass = LaunchConfiguration("payload_mass")
+    world_file = LaunchConfiguration("world")
 
+    default_world = os.path.join(pkg_share, "worlds", "test_arena.sdf")
     nav2_params = os.path.join(pkg_share, "config", "nav2_params.yaml")
     slam_params = os.path.join(pkg_share, "config", "mapper_params_online_async.yaml")
 
     return LaunchDescription([
         DeclareLaunchArgument("slam", default_value="true", description="Launch slam_toolbox online async mapping"),
         DeclareLaunchArgument("payload_mass", default_value="0.0", description="Payload mass in kg (0.0 to 40.0)"),
+        DeclareLaunchArgument("world", default_value=default_world, description="Gazebo SDF world file path"),
 
         # 1. Gazebo Harmonic + Robot + Bridge
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 os.path.join(pkg_share, "launch", "sim.launch.py")
             ),
-            launch_arguments={"payload_mass": payload_mass}.items(),
+            launch_arguments={"payload_mass": payload_mass, "world": world_file}.items(),
         ),
 
         # 2. Online Async SLAM (map -> odom TF + live occupancy grid)
