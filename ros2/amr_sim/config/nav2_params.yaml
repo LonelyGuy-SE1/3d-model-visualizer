@@ -1,4 +1,4 @@
-# Nav2 parameters tuned for Smart Campus AMR (ROS 2 Jazzy)
+# Nav2 parameters for 6-wheel mid-drive AMR (ROS 2 Jazzy)
 # Robot footprint: 0.80 m (L) x 0.62 m (W across 250 mm mid-drive wheels)
 # Speed target: 3-5 km/h (0.83 - 1.39 m/s)
 

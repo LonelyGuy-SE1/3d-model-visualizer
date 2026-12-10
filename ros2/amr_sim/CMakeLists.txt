@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(campus_amr_sim)
+project(amr_sim)
 
 find_package(ament_cmake REQUIRED)
 

@@ -1,23 +1,30 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
-import { PARTS, MESH_DOWNLOADS } from './specs.js';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { SAMPLE_PARTS, MESH_DOWNLOADS } from './specs.js';
 
-// Align Three.js world with ROS/Gazebo convention (+X forward, +Y left, +Z up)
+// ROS/CAD world convention: +X forward, +Y left, +Z up
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 const container = document.getElementById('canvas-container');
+const viewportWrap = document.getElementById('viewport-wrap');
 const loadingEl = document.getElementById('loading-overlay');
+const dropEl = document.getElementById('drop-overlay');
+const partTogglesEl = document.getElementById('part-toggles');
+const inspectorEl = document.getElementById('inspector-card');
+const sampleControlsEl = document.getElementById('sample-controls');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0c1117);
-scene.fog = new THREE.FogExp2(0x0c1117, 0.06);
+scene.fog = new THREE.FogExp2(0x0c1117, 0.04);
 
 const camera = new THREE.PerspectiveCamera(
   45,
   container.clientWidth / Math.max(container.clientHeight, 1),
-  0.02,
-  50
+  0.005,
+  200
 );
 camera.up.set(0, 0, 1);
 camera.position.set(1.35, -1.25, 0.95);
@@ -35,25 +42,16 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.target.set(0, 0, 0.25);
-controls.maxPolarAngle = Math.PI * 0.495;
-controls.minDistance = 0.45;
-controls.maxDistance = 8.0;
+controls.minDistance = 0.05;
+controls.maxDistance = 50.0;
 
-// Studio lighting
-const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
-scene.add(hemi);
+// Lighting
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.0));
 
 const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
 keyLight.position.set(2.5, -2.2, 3.8);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
-keyLight.shadow.camera.near = 0.5;
-keyLight.shadow.camera.far = 12;
-const d = 1.6;
-keyLight.shadow.camera.left = -d;
-keyLight.shadow.camera.right = d;
-keyLight.shadow.camera.top = d;
-keyLight.shadow.camera.bottom = -d;
 keyLight.shadow.bias = -0.0005;
 scene.add(keyLight);
 
@@ -61,155 +59,141 @@ const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.75);
 rimLight.position.set(-2.5, 2.5, 1.8);
 scene.add(rimLight);
 
-// Ground plane + XY metric grid
-const floorGeo = new THREE.PlaneGeometry(20, 20);
-const floorMat = new THREE.MeshStandardMaterial({
-  color: 0x0f1620,
-  roughness: 0.92,
-  metalness: 0.05,
-});
-const floor = new THREE.Mesh(floorGeo, floorMat);
+// Floor + Grid
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60),
+  new THREE.MeshStandardMaterial({ color: 0x0f1620, roughness: 0.92, metalness: 0.05 })
+);
 floor.receiveShadow = true;
 scene.add(floor);
 
-const grid = new THREE.GridHelper(8, 32, 0x334155, 0x1e293b);
+const grid = new THREE.GridHelper(10, 40, 0x334155, 0x1e293b);
 grid.rotation.x = Math.PI / 2;
 grid.position.z = 0.001;
 scene.add(grid);
 
-// World axis at base_footprint (subtle)
 const originAxes = new THREE.AxesHelper(0.22);
 originAxes.position.z = 0.002;
 scene.add(originAxes);
 
-// Groups
-const robotGroup = new THREE.Group();
-scene.add(robotGroup);
-
+// Scene groups
+const modelRoot = new THREE.Group();
 const sensorGroup = new THREE.Group();
 const nav2Group = new THREE.Group();
 const tfGroup = new THREE.Group();
 const dimsGroup = new THREE.Group();
-scene.add(sensorGroup, nav2Group, tfGroup, dimsGroup);
+scene.add(modelRoot, sensorGroup, nav2Group, tfGroup, dimsGroup);
 
-// Build Sensor FOV Overlays
+// Loaders
+const stlLoader = new STLLoader();
+const objLoader = new OBJLoader();
+const gltfLoader = new GLTFLoader();
+
+const CUSTOM_PALETTE = [0x60a5fa, 0x34d399, 0xfbbf24, 0xf472b6, 0xa78bfa, 0x38bdf8];
+
+let sceneMode = 'sample'; // 'sample' | 'custom'
+let sceneObjects = new Map(); // id -> { id, name, badge, description, materialLabel, link, object3D, basePos, explodeOffset, swatch, meshes }
+let selectedId = null;
 let lidarSweepMesh = null;
-function buildSensorOverlays() {
-  // Unitree 4D LiDAR L2 360-deg disc at Z = 0.575 m
-  const discGeo = new THREE.RingGeometry(0.12, 1.8, 72);
-  const discMat = new THREE.MeshBasicMaterial({
-    color: 0xf43f5e,
-    transparent: true,
-    opacity: 0.08,
-    side: THREE.DoubleSide,
-    depthWrite: false,
+let wheelSpeedKmh = 0;
+
+function formatDim(meters) {
+  if (!Number.isFinite(meters)) return '—';
+  if (meters < 1.0) return `${(meters * 1000).toFixed(1)} mm`;
+  return `${meters.toFixed(3)} m`;
+}
+
+function countTriangles(obj) {
+  let tris = 0;
+  obj.traverse((child) => {
+    if (child.isMesh && child.geometry) {
+      const geo = child.geometry;
+      tris += geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
+    }
   });
-  const disc = new THREE.Mesh(discGeo, discMat);
+  return Math.round(tris);
+}
+
+function collectMeshes(obj) {
+  const list = [];
+  obj.traverse((c) => {
+    if (c.isMesh) list.push(c);
+  });
+  return list;
+}
+
+function buildSampleOverlays() {
+  sensorGroup.clear();
+  nav2Group.clear();
+  tfGroup.clear();
+
+  // LiDAR 360 disc
+  const disc = new THREE.Mesh(
+    new THREE.RingGeometry(0.12, 1.8, 72),
+    new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+  );
   disc.position.set(0.22, 0, 0.575);
   sensorGroup.add(disc);
 
-  // Rotating LiDAR sweep wedge
-  const sweepGeo = new THREE.RingGeometry(0.08, 1.8, 24, 1, 0, Math.PI / 5);
-  const sweepMat = new THREE.MeshBasicMaterial({
-    color: 0xfb7185,
-    transparent: true,
-    opacity: 0.26,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  lidarSweepMesh = new THREE.Mesh(sweepGeo, sweepMat);
+  lidarSweepMesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.08, 1.8, 24, 1, 0, Math.PI / 5),
+    new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false })
+  );
   lidarSweepMesh.position.set(0.22, 0, 0.577);
   sensorGroup.add(lidarSweepMesh);
 
-  // OAK-D Lite stereo depth frustum (origin: [0.375, 0, 0.35], pitched +10 deg around Y)
+  // OAK-D frustum
   const oakdPivot = new THREE.Group();
   oakdPivot.position.set(0.375, 0, 0.35);
   oakdPivot.rotation.y = (10 * Math.PI) / 180;
-
-  const range = 1.25;
-  const hw = range * Math.tan((34.5 * Math.PI) / 180);
-  const hh = range * Math.tan((27 * Math.PI) / 180);
+  const r = 1.25;
+  const hw = r * Math.tan((34.5 * Math.PI) / 180);
+  const hh = r * Math.tan((27 * Math.PI) / 180);
   const pts = [
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(range, hw, hh),
-    new THREE.Vector3(range, -hw, hh),
-    new THREE.Vector3(range, -hw, -hh),
-    new THREE.Vector3(range, hw, -hh),
+    new THREE.Vector3(r, hw, hh),
+    new THREE.Vector3(r, -hw, hh),
+    new THREE.Vector3(r, -hw, -hh),
+    new THREE.Vector3(r, hw, -hh),
   ];
-  const lineIndices = [0, 1, 0, 2, 0, 3, 0, 4, 1, 2, 2, 3, 3, 4, 4, 1];
-  const linePos = [];
-  for (const idx of lineIndices) {
-    linePos.push(pts[idx].x, pts[idx].y, pts[idx].z);
-  }
-  const frustumGeo = new THREE.BufferGeometry();
-  frustumGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
-  const frustumLines = new THREE.LineSegments(
-    frustumGeo,
-    new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.65 })
-  );
-  oakdPivot.add(frustumLines);
+  const idx = [0, 1, 0, 2, 0, 3, 0, 4, 1, 2, 2, 3, 3, 4, 4, 1];
+  const pos = [];
+  idx.forEach((i) => pos.push(pts[i].x, pts[i].y, pts[i].z));
+  const fGeo = new THREE.BufferGeometry();
+  fGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  oakdPivot.add(new THREE.LineSegments(fGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.65 })));
   sensorGroup.add(oakdPivot);
 
-  // 4x VL53L1X corner ToF beams
-  const tofMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-  });
+  // Corner ToF cones
+  const tofMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, depthWrite: false });
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.45, 16, 1, true), tofMat);
       cone.position.set(sx * 0.56, sy * 0.32, 0.14);
-      // Point outward & slightly downward
       const dir = new THREE.Vector3(sx * 0.85, sy * 0.5, -0.2).normalize();
       cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
       sensorGroup.add(cone);
     }
   }
-}
 
-function buildNav2Overlay() {
-  // Exact Nav2 rectangular footprint: [±0.42, ±0.32]
-  const fpShape = new THREE.BufferGeometry().setFromPoints([
+  // Nav2 footprint & inflation
+  const fpGeo = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0.42, 0.32, 0.005),
     new THREE.Vector3(0.42, -0.32, 0.005),
     new THREE.Vector3(-0.42, -0.32, 0.005),
     new THREE.Vector3(-0.42, 0.32, 0.005),
     new THREE.Vector3(0.42, 0.32, 0.005),
   ]);
-  const fpLine = new THREE.Line(
-    fpShape,
-    new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 2 })
+  nav2Group.add(new THREE.Line(fpGeo, new THREE.LineBasicMaterial({ color: 0x10b981 })));
+  nav2Group.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0.006), 0.55, 0x10b981, 0.12, 0.07));
+  const infMesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.82, 1.07, 64),
+    new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })
   );
-  nav2Group.add(fpLine);
-
-  // Robot direction arrow on floor
-  const arrow = new THREE.ArrowHelper(
-    new THREE.Vector3(1, 0, 0),
-    new THREE.Vector3(0, 0, 0.006),
-    0.55,
-    0x10b981,
-    0.12,
-    0.07
-  );
-  nav2Group.add(arrow);
-
-  // Inflation zone ring (approx radius 0.42 + 0.65 = 1.07 m outer contour)
-  const infGeo = new THREE.RingGeometry(0.82, 1.07, 64);
-  const infMat = new THREE.MeshBasicMaterial({
-    color: 0x3b82f6,
-    transparent: true,
-    opacity: 0.12,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const infMesh = new THREE.Mesh(infGeo, infMat);
   infMesh.position.z = 0.003;
   nav2Group.add(infMesh);
-}
 
-function buildTfOverlay() {
+  // TF Frames
   const frames = [
     [0, 0, 0.005],
     [0, 0, 0.125],
@@ -224,143 +208,358 @@ function buildTfOverlay() {
     ax.position.set(x, y, z);
     tfGroup.add(ax);
   }
-  tfGroup.visible = false;
 }
 
-function buildDimsOverlay() {
-  // 800 x 618 x 607 mm envelope box
-  const box = new THREE.Box3(
-    new THREE.Vector3(-0.4, -0.309, 0.0),
-    new THREE.Vector3(0.4, 0.309, 0.607)
-  );
-  const helper = new THREE.Box3Helper(box, 0x38bdf8);
-  dimsGroup.add(helper);
+function updateSceneBoundsAndBox() {
+  dimsGroup.clear();
+  modelRoot.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  let count = 0;
+  for (const entry of sceneObjects.values()) {
+    if (entry.object3D.visible) {
+      box.expandByObject(entry.object3D);
+      count += 1;
+    }
+  }
+  document.getElementById('obj-count').textContent = String(sceneObjects.size);
 
-  // 125 mm ground clearance slab indicator
-  const clrGeo = new THREE.BoxGeometry(0.5, 0.35, 0.125);
-  const clrEdges = new THREE.EdgesGeometry(clrGeo);
-  const clrWire = new THREE.LineSegments(
-    clrEdges,
-    new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.65 })
-  );
-  clrWire.position.set(0, 0, 0.0625);
-  dimsGroup.add(clrWire);
-  dimsGroup.visible = false;
+  if (count === 0 || box.isEmpty()) {
+    document.getElementById('scene-x').textContent = '—';
+    document.getElementById('scene-y').textContent = '—';
+    document.getElementById('scene-z').textContent = '—';
+    return null;
+  }
+
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  document.getElementById('scene-x').textContent = formatDim(size.x);
+  document.getElementById('scene-y').textContent = formatDim(size.y);
+  document.getElementById('scene-z').textContent = formatDim(size.z);
+
+  dimsGroup.add(new THREE.Box3Helper(box, 0x38bdf8));
+  return box;
 }
 
-buildSensorOverlays();
-buildNav2Overlay();
-buildTfOverlay();
-buildDimsOverlay();
+function fitCameraToBox(box, preset = 'iso') {
+  const b = box || updateSceneBoundsAndBox();
+  if (!b || b.isEmpty()) return;
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  b.getCenter(center);
+  b.getSize(size);
+  const radius = Math.max(size.length() * 0.5, 0.25);
+  const dist = (radius / Math.sin((camera.fov * Math.PI) / 360)) * 1.15;
 
-// Load STL parts
-const loader = new STLLoader();
-const loadedParts = new Map(); // id -> { spec, mesh, basePos }
-let selectedId = null;
-
-const partTogglesEl = document.getElementById('part-toggles');
-const inspectorEl = document.getElementById('inspector-card');
-
-function updateInspector(spec) {
-  if (!spec) return;
-  inspectorEl.innerHTML = `
-    <div class="insp-badge">${spec.badge}</div>
-    <h3>${spec.name}</h3>
-    <p class="insp-desc">${spec.description}</p>
-    <div class="kv-grid">
-      <div><span>Dimensions</span><strong>${spec.dims}</strong></div>
-      <div><span>URDF Link</span><strong class="mono">${spec.link}</strong></div>
-      <div><span>Material</span><strong>${spec.material}</strong></div>
-      <div><span>Mass</span><strong>${spec.mass}</strong></div>
-    </div>
-  `;
+  const dirs = {
+    iso: new THREE.Vector3(0.72, -0.68, 0.48).normalize(),
+    front: new THREE.Vector3(1, 0, 0.1).normalize(),
+    side: new THREE.Vector3(0, 1, 0.1).normalize(),
+    top: new THREE.Vector3(0.001, 0, 1).normalize(),
+    rear: new THREE.Vector3(-1, 0, 0.1).normalize(),
+  };
+  const dir = dirs[preset] || dirs.iso;
+  camera.position.copy(center).addScaledVector(dir, dist);
+  controls.target.copy(center);
+  controls.update();
 }
 
-function selectPart(id) {
+function renderSidebarList() {
+  partTogglesEl.innerHTML = '';
+  for (const entry of sceneObjects.values()) {
+    const row = document.createElement('div');
+    row.className = 'part-item';
+    row.dataset.partId = entry.id;
+    if (entry.id === selectedId) row.classList.add('selected');
+
+    const left = document.createElement('div');
+    left.className = 'part-left';
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = entry.swatch;
+    const label = document.createElement('span');
+    label.textContent = entry.name;
+    label.title = entry.name;
+    left.append(swatch, label);
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = entry.object3D.visible;
+    chk.addEventListener('click', (e) => e.stopPropagation());
+    chk.addEventListener('change', () => {
+      entry.object3D.visible = chk.checked;
+      updateSceneBoundsAndBox();
+    });
+
+    row.addEventListener('click', () => selectObject(entry.id));
+    row.append(left, chk);
+    partTogglesEl.appendChild(row);
+  }
+}
+
+function selectObject(id) {
   selectedId = id;
-  for (const [pid, entry] of loadedParts.entries()) {
-    const isSel = pid === id;
-    entry.mesh.material.emissive.setHex(isSel ? 0x1d4ed8 : 0x000000);
-    entry.mesh.material.emissiveIntensity = isSel ? 0.38 : 0;
+  for (const [oid, entry] of sceneObjects.entries()) {
+    const isSel = oid === id;
+    for (const m of entry.meshes) {
+      if (m.material && m.material.emissive) {
+        m.material.emissive.setHex(isSel ? 0x1d4ed8 : 0x000000);
+        m.material.emissiveIntensity = isSel ? 0.35 : 0;
+      }
+    }
   }
   document.querySelectorAll('.part-item').forEach((el) => {
     el.classList.toggle('selected', el.dataset.partId === id);
   });
-  const chosen = loadedParts.get(id);
-  if (chosen) updateInspector(chosen.spec);
+
+  const entry = sceneObjects.get(id);
+  if (!entry) return;
+  entry.object3D.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(entry.object3D);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const tris = countTriangles(entry.object3D);
+
+  inspectorEl.innerHTML = `
+    <div class="insp-badge">${entry.badge}</div>
+    <h3>${entry.name}</h3>
+    <p class="insp-desc">${entry.description}</p>
+    <div class="kv-grid">
+      <div><span>Width (X)</span><strong>${formatDim(size.x)}</strong></div>
+      <div><span>Depth (Y)</span><strong>${formatDim(size.y)}</strong></div>
+      <div><span>Height (Z)</span><strong>${formatDim(size.z)}</strong></div>
+      <div><span>Triangles</span><strong>${tris.toLocaleString()}</strong></div>
+    </div>
+  `;
 }
 
-Promise.all(
-  PARTS.map(
-    (spec) =>
-      new Promise((resolve, reject) => {
-        loader.load(
-          spec.file,
-          (geometry) => {
-            geometry.computeVertexNormals();
-            const material = new THREE.MeshStandardMaterial({
-              color: spec.color,
-              metalness: spec.metalness,
-              roughness: spec.roughness,
-            });
-            const mesh = new THREE.Mesh(geometry, material);
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            mesh.position.set(...spec.position);
-            mesh.rotation.set(...spec.rotation);
-            mesh.userData.partId = spec.id;
-            robotGroup.add(mesh);
+function resetInspectorOverview() {
+  selectedId = null;
+  const box = updateSceneBoundsAndBox();
+  const size = new THREE.Vector3();
+  if (box && !box.isEmpty()) box.getSize(size);
+  let totalTris = 0;
+  for (const e of sceneObjects.values()) totalTris += countTriangles(e.object3D);
 
-            loadedParts.set(spec.id, {
-              spec,
-              mesh,
-              basePos: new THREE.Vector3(...spec.position),
+  inspectorEl.innerHTML = `
+    <div class="insp-badge">${sceneMode === 'sample' ? 'Sample Assembly' : 'Custom Model'}</div>
+    <h3>${sceneMode === 'sample' ? '6-Wheel AMR Assembly' : 'Loaded 3D Scene'}</h3>
+    <p class="insp-desc">
+      Click any mesh to inspect its dimensions and triangle count, or drag and drop .stl, .obj, .glb, or .gltf files into the viewport.
+    </p>
+    <div class="kv-grid">
+      <div><span>Width (X)</span><strong>${box ? formatDim(size.x) : '—'}</strong></div>
+      <div><span>Depth (Y)</span><strong>${box ? formatDim(size.y) : '—'}</strong></div>
+      <div><span>Height (Z)</span><strong>${box ? formatDim(size.z) : '—'}</strong></div>
+      <div><span>Triangles</span><strong>${totalTris ? totalTris.toLocaleString() : '—'}</strong></div>
+    </div>
+  `;
+}
+
+function clearScene() {
+  modelRoot.clear();
+  modelRoot.position.set(0, 0, 0);
+  modelRoot.rotation.set(0, 0, 0);
+  modelRoot.scale.set(1, 1, 1);
+  sceneObjects.clear();
+  selectedId = null;
+  lidarSweepMesh = null;
+  sensorGroup.clear();
+  nav2Group.clear();
+  tfGroup.clear();
+  dimsGroup.clear();
+  renderSidebarList();
+  resetInspectorOverview();
+}
+
+function applyCustomTransform({ centerAndGround = false } = {}) {
+  if (sceneMode !== 'custom') return;
+  const scale = Number(document.getElementById('unit-select').value);
+  const up = document.getElementById('up-select').value;
+
+  modelRoot.position.set(0, 0, 0);
+  modelRoot.scale.setScalar(scale);
+  modelRoot.rotation.set(up === 'y' ? Math.PI / 2 : 0, 0, 0);
+  modelRoot.updateMatrixWorld(true);
+
+  if (centerAndGround) {
+    const box = new THREE.Box3().setFromObject(modelRoot);
+    if (!box.isEmpty()) {
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      modelRoot.position.set(-center.x, -center.y, -box.min.z);
+    }
+  }
+
+  document.getElementById('hud-frame').textContent =
+    `${up === 'y' ? 'Y-Up → Z-Up' : 'Z-Up'} • Scale ${scale}×`;
+
+  const box = updateSceneBoundsAndBox();
+  if (selectedId) selectObject(selectedId);
+  else resetInspectorOverview();
+  if (box) fitCameraToBox(box, 'iso');
+}
+
+async function loadSampleModel() {
+  clearScene();
+  sceneMode = 'sample';
+  sampleControlsEl.classList.remove('hidden');
+  document.getElementById('unit-select').value = '1';
+  document.getElementById('up-select').value = 'z';
+  document.getElementById('explode-slider').value = '0';
+  document.getElementById('explode-val').textContent = '0%';
+  document.getElementById('hud-frame').textContent = 'Z-Up • Metric Grid (0.25 m)';
+  loadingEl.classList.remove('hidden');
+
+  try {
+    await Promise.all(
+      SAMPLE_PARTS.map(
+        (spec) =>
+          new Promise((resolve, reject) => {
+            stlLoader.load(
+              spec.file,
+              (geometry) => {
+                geometry.computeVertexNormals();
+                const material = new THREE.MeshStandardMaterial({
+                  color: spec.color,
+                  metalness: spec.metalness,
+                  roughness: spec.roughness,
+                });
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                mesh.position.set(...spec.position);
+                mesh.rotation.set(...spec.rotation);
+                mesh.userData.partId = spec.id;
+                modelRoot.add(mesh);
+
+                sceneObjects.set(spec.id, {
+                  id: spec.id,
+                  name: spec.name,
+                  badge: spec.badge,
+                  description: spec.description,
+                  materialLabel: spec.material,
+                  link: spec.link,
+                  object3D: mesh,
+                  basePos: new THREE.Vector3(...spec.position),
+                  explodeOffset: spec.explodeOffset,
+                  swatch: spec.swatch,
+                  meshes: [mesh],
+                });
+                resolve();
+              },
+              undefined,
+              reject
+            );
+          })
+      )
+    );
+
+    buildSampleOverlays();
+    sensorGroup.visible = document.getElementById('chk-sensors').checked;
+    nav2Group.visible = document.getElementById('chk-nav2').checked;
+    tfGroup.visible = document.getElementById('chk-tf').checked;
+    dimsGroup.visible = document.getElementById('chk-dims').checked;
+
+    renderSidebarList();
+    resetInspectorOverview();
+    fitCameraToBox(updateSceneBoundsAndBox(), 'iso');
+  } catch (err) {
+    loadingEl.innerHTML = `<div style="color:#f43f5e">Failed to load sample meshes: ${err.message || err}</div>`;
+    return;
+  }
+  loadingEl.classList.add('hidden');
+}
+
+async function loadUserFiles(fileList) {
+  const files = Array.from(fileList).filter((f) => /\.(stl|obj|gltf|glb)$/i.test(f.name));
+  if (files.length === 0) return;
+
+  clearScene();
+  sceneMode = 'custom';
+  sampleControlsEl.classList.add('hidden');
+  loadingEl.classList.remove('hidden');
+
+  const wireframe = document.getElementById('chk-wireframe').checked;
+
+  try {
+    for (let i = 0; i < files.length; i += 1) {
+      const file = files[i];
+      const ext = file.name.split('.').pop().toLowerCase();
+      const id = `custom_${i}_${file.name}`;
+      const hex = CUSTOM_PALETTE[i % CUSTOM_PALETTE.length];
+      const swatch = `#${hex.toString(16).padStart(6, '0')}`;
+      let obj3d;
+
+      if (ext === 'stl') {
+        const buf = await file.arrayBuffer();
+        const geo = stlLoader.parse(buf);
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshStandardMaterial({
+          color: hex,
+          metalness: 0.35,
+          roughness: 0.48,
+          wireframe,
+        });
+        obj3d = new THREE.Mesh(geo, mat);
+      } else if (ext === 'obj') {
+        const txt = await file.text();
+        obj3d = objLoader.parse(txt);
+        obj3d.traverse((c) => {
+          if (c.isMesh) {
+            c.material = new THREE.MeshStandardMaterial({
+              color: hex,
+              metalness: 0.3,
+              roughness: 0.55,
+              wireframe,
             });
-            resolve();
-          },
-          undefined,
-          reject
-        );
-      })
-  )
-)
-  .then(() => {
+          }
+        });
+      } else {
+        const buf = await file.arrayBuffer();
+        const gltf = await new Promise((res, rej) => gltfLoader.parse(buf, '', res, rej));
+        obj3d = gltf.scene;
+        // glTF is Y-up by spec; default Up Axis to Y-Up when loading glb/gltf alone
+        if (files.length === 1) document.getElementById('up-select').value = 'y';
+        obj3d.traverse((c) => {
+          if (c.isMesh && c.material) c.material.wireframe = wireframe;
+        });
+      }
+
+      obj3d.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          c.userData.partId = id;
+        }
+      });
+
+      modelRoot.add(obj3d);
+      sceneObjects.set(id, {
+        id,
+        name: file.name,
+        badge: ext.toUpperCase(),
+        description: `Imported local ${ext.toUpperCase()} mesh (${(file.size / 1024).toFixed(1)} KB).`,
+        materialLabel: 'Imported mesh',
+        link: 'custom',
+        object3D: obj3d,
+        basePos: obj3d.position.clone(),
+        explodeOffset: [0, 0, 0],
+        swatch,
+        meshes: collectMeshes(obj3d),
+      });
+    }
+
+    renderSidebarList();
+    applyCustomTransform({ centerAndGround: true });
+    dimsGroup.visible = document.getElementById('chk-dims').checked;
+  } catch (err) {
+    alert(`Failed to load 3D file: ${err.message || err}`);
+  } finally {
     loadingEl.classList.add('hidden');
-  })
-  .catch((err) => {
-    loadingEl.innerHTML = `<div style="color:#f43f5e">Failed to load CAD meshes: ${err.message || err}</div>`;
-  });
-
-// Build Left Sidebar Part Toggles
-for (const spec of PARTS) {
-  const row = document.createElement('div');
-  row.className = 'part-item';
-  row.dataset.partId = spec.id;
-
-  const left = document.createElement('div');
-  left.className = 'part-left';
-  const swatch = document.createElement('span');
-  swatch.className = 'swatch';
-  swatch.style.background = spec.swatch;
-  const label = document.createElement('span');
-  label.textContent = spec.name;
-  left.append(swatch, label);
-
-  const chk = document.createElement('input');
-  chk.type = 'checkbox';
-  chk.checked = true;
-  chk.addEventListener('click', (e) => e.stopPropagation());
-  chk.addEventListener('change', () => {
-    const entry = loadedParts.get(spec.id);
-    if (entry) entry.mesh.visible = chk.checked;
-  });
-
-  row.addEventListener('click', () => selectPart(spec.id));
-  row.append(left, chk);
-  partTogglesEl.appendChild(row);
+  }
 }
 
-// Build STL Download Links
+// Wire mesh export links
 const meshLinksEl = document.getElementById('mesh-links');
 for (const item of MESH_DOWNLOADS) {
   const a = document.createElement('a');
@@ -371,70 +570,79 @@ for (const item of MESH_DOWNLOADS) {
   meshLinksEl.appendChild(a);
 }
 
-// Camera presets
-const CAM_PRESETS = {
-  iso: { pos: [1.35, -1.25, 0.95], target: [0, 0, 0.25] },
-  front: { pos: [1.65, 0, 0.38], target: [0, 0, 0.28] },
-  side: { pos: [0, 1.65, 0.35], target: [0, 0, 0.28] },
-  top: { pos: [0.001, 0, 1.95], target: [0, 0, 0.25] },
-  rear: { pos: [-1.65, 0, 0.38], target: [0, 0, 0.28] },
-};
+// File upload & drag/drop
+const fileInput = document.getElementById('file-input');
+document.getElementById('btn-upload').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length) loadUserFiles(e.target.files);
+  fileInput.value = '';
+});
 
+viewportWrap.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropEl.classList.remove('hidden');
+});
+viewportWrap.addEventListener('dragleave', (e) => {
+  if (e.target === viewportWrap || !viewportWrap.contains(e.relatedTarget)) {
+    dropEl.classList.add('hidden');
+  }
+});
+viewportWrap.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropEl.classList.add('hidden');
+  if (e.dataTransfer?.files?.length) loadUserFiles(e.dataTransfer.files);
+});
+
+document.getElementById('btn-reset-sample').addEventListener('click', loadSampleModel);
+document.getElementById('btn-clear').addEventListener('click', () => {
+  clearScene();
+  sceneMode = 'custom';
+  sampleControlsEl.classList.add('hidden');
+});
+
+document.getElementById('unit-select').addEventListener('change', () => applyCustomTransform({ centerAndGround: true }));
+document.getElementById('up-select').addEventListener('change', () => applyCustomTransform({ centerAndGround: true }));
+document.getElementById('btn-center').addEventListener('click', () => {
+  if (sceneMode === 'custom') {
+    applyCustomTransform({ centerAndGround: true });
+  } else {
+    fitCameraToBox(updateSceneBoundsAndBox(), 'iso');
+  }
+});
+
+// Camera presets
 document.querySelectorAll('[data-cam]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const preset = CAM_PRESETS[btn.dataset.cam];
-    if (!preset) return;
-    camera.position.set(...preset.pos);
-    controls.target.set(...preset.target);
-    controls.update();
+    fitCameraToBox(updateSceneBoundsAndBox(), btn.dataset.cam);
     document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
   });
 });
-
-// Payload mode toggle
-const btnEmpty = document.getElementById('btn-empty');
-const btnLoaded = document.getElementById('btn-loaded');
-const specMassEl = document.getElementById('spec-mass');
-btnEmpty.addEventListener('click', () => {
-  btnEmpty.classList.add('active');
-  btnLoaded.classList.remove('active');
-  specMassEl.textContent = '40.2 kg';
-});
-btnLoaded.addEventListener('click', () => {
-  btnLoaded.classList.add('active');
-  btnEmpty.classList.remove('active');
-  specMassEl.textContent = '80.2 kg (40 kg load)';
+document.getElementById('btn-fit').addEventListener('click', () => {
+  fitCameraToBox(updateSceneBoundsAndBox(), 'iso');
 });
 
-// Exploded View & Wireframe & Overlays
-const explodeSlider = document.getElementById('explode-slider');
-const explodeVal = document.getElementById('explode-val');
-explodeSlider.addEventListener('input', () => {
-  const t = Number(explodeSlider.value) / 100;
-  explodeVal.textContent = `${explodeSlider.value}%`;
-  for (const entry of loadedParts.values()) {
-    const [ex, ey, ez] = entry.spec.explodeOffset;
-    entry.mesh.position.set(
-      entry.basePos.x + ex * t,
-      entry.basePos.y + ey * t,
-      entry.basePos.z + ez * t
-    );
-  }
-});
-
-let wheelSpeedKmh = 0;
-const speedSlider = document.getElementById('speed-slider');
-const speedVal = document.getElementById('speed-val');
-speedSlider.addEventListener('input', () => {
-  wheelSpeedKmh = Number(speedSlider.value) / 10;
-  speedVal.textContent = `${wheelSpeedKmh.toFixed(1)} km/h`;
-});
-
+// Display controls
 document.getElementById('chk-wireframe').addEventListener('change', (e) => {
-  for (const entry of loadedParts.values()) {
-    entry.mesh.material.wireframe = e.target.checked;
+  for (const entry of sceneObjects.values()) {
+    for (const m of entry.meshes) {
+      if (m.material) m.material.wireframe = e.target.checked;
+    }
   }
+});
+document.getElementById('chk-grid').addEventListener('change', (e) => {
+  grid.visible = e.target.checked;
+});
+document.getElementById('chk-dims').addEventListener('change', (e) => {
+  dimsGroup.visible = e.target.checked;
+});
+document.getElementById('chk-tf').addEventListener('change', (e) => {
+  tfGroup.visible = e.target.checked;
+  originAxes.visible = e.target.checked || sceneMode === 'sample';
+});
+document.getElementById('chk-spin').addEventListener('change', (e) => {
+  controls.autoRotate = e.target.checked;
+  controls.autoRotateSpeed = 1.6;
 });
 document.getElementById('chk-sensors').addEventListener('change', (e) => {
   sensorGroup.visible = e.target.checked;
@@ -442,14 +650,32 @@ document.getElementById('chk-sensors').addEventListener('change', (e) => {
 document.getElementById('chk-nav2').addEventListener('change', (e) => {
   nav2Group.visible = e.target.checked;
 });
-document.getElementById('chk-tf').addEventListener('change', (e) => {
-  tfGroup.visible = e.target.checked;
-});
-document.getElementById('chk-dims').addEventListener('change', (e) => {
-  dimsGroup.visible = e.target.checked;
+
+const explodeSlider = document.getElementById('explode-slider');
+const explodeVal = document.getElementById('explode-val');
+explodeSlider.addEventListener('input', () => {
+  if (sceneMode !== 'sample') return;
+  const t = Number(explodeSlider.value) / 100;
+  explodeVal.textContent = `${explodeSlider.value}%`;
+  for (const entry of sceneObjects.values()) {
+    const [ex, ey, ez] = entry.explodeOffset;
+    entry.object3D.position.set(
+      entry.basePos.x + ex * t,
+      entry.basePos.y + ey * t,
+      entry.basePos.z + ez * t
+    );
+  }
+  updateSceneBoundsAndBox();
 });
 
-// Click-to-inspect raycasting
+const speedSlider = document.getElementById('speed-slider');
+const speedVal = document.getElementById('speed-val');
+speedSlider.addEventListener('input', () => {
+  wheelSpeedKmh = Number(speedSlider.value) / 10;
+  speedVal.textContent = `${wheelSpeedKmh.toFixed(1)} km/h`;
+});
+
+// Raycasting selection
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
@@ -459,19 +685,17 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 
 renderer.domElement.addEventListener('pointerup', (e) => {
-  const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-  if (dist > 5) return; // Ignore orbit drag
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(robotGroup.children, false);
+  const hits = raycaster.intersectObjects(modelRoot.children, true);
   if (hits.length > 0 && hits[0].object.userData.partId) {
-    selectPart(hits[0].object.userData.partId);
+    selectObject(hits[0].object.userData.partId);
   }
 });
 
-// Responsive resize
 window.addEventListener('resize', () => {
   const w = container.clientWidth;
   const h = Math.max(container.clientHeight, 1);
@@ -480,7 +704,6 @@ window.addEventListener('resize', () => {
   renderer.setSize(w, h);
 });
 
-// Animation loop
 let lastTime = performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
@@ -490,13 +713,11 @@ function animate(now) {
   if (lidarSweepMesh && sensorGroup.visible) {
     lidarSweepMesh.rotation.z += dt * 4.5;
   }
-
-  if (wheelSpeedKmh > 0) {
-    // v (m/s) = kmh / 3.6; omega = v / R (R = 0.125 m)
+  if (sceneMode === 'sample' && wheelSpeedKmh > 0) {
     const omega = wheelSpeedKmh / 3.6 / 0.125;
     for (const id of ['left_wheel', 'right_wheel']) {
-      const entry = loadedParts.get(id);
-      if (entry) entry.mesh.rotation.y += omega * dt;
+      const entry = sceneObjects.get(id);
+      if (entry) entry.object3D.rotation.y += omega * dt;
     }
   }
 
@@ -504,3 +725,5 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);
+
+loadSampleModel();

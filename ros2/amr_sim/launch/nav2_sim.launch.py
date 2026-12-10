@@ -8,7 +8,7 @@ from launch.substitutions import LaunchConfiguration
 
 
 def generate_launch_description():
-    pkg_share = get_package_share_directory("campus_amr_sim")
+    pkg_share = get_package_share_directory("amr_sim")
     nav2_share = get_package_share_directory("nav2_bringup")
     slam_share = get_package_share_directory("slam_toolbox")
 

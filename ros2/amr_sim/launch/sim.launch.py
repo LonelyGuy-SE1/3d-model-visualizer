@@ -9,22 +9,22 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
-    pkg_share = get_package_share_directory("campus_amr_sim")
+    pkg_share = get_package_share_directory("amr_sim")
     ros_gz_sim_share = get_package_share_directory("ros_gz_sim")
 
     payload_mass = LaunchConfiguration("payload_mass")
     world_file = LaunchConfiguration("world")
 
-    xacro_file = os.path.join(pkg_share, "urdf", "campus_amr.urdf.xacro")
+    xacro_file = os.path.join(pkg_share, "urdf", "amr.urdf.xacro")
     bridge_cfg = os.path.join(pkg_share, "config", "gz_bridge.yaml")
-    default_world = os.path.join(pkg_share, "worlds", "campus_test.sdf")
+    default_world = os.path.join(pkg_share, "worlds", "test_arena.sdf")
 
     robot_description = ParameterValue(
         Command(["xacro ", xacro_file, " payload_mass:=", payload_mass]),
         value_type=str,
     )
 
-    # Ensure Gazebo Harmonic resolves package://campus_amr_sim/meshes/...
+    # Ensure Gazebo Harmonic resolves package://amr_sim/meshes/...
     gz_resource_path = os.path.dirname(pkg_share)
     existing_gz_path = os.environ.get("GZ_SIM_RESOURCE_PATH", "")
     full_gz_path = f"{gz_resource_path}:{existing_gz_path}" if existing_gz_path else gz_resource_path
@@ -56,7 +56,7 @@ def generate_launch_description():
             executable="create",
             output="screen",
             arguments=[
-                "-name", "campus_amr",
+                "-name", "amr",
                 "-topic", "robot_description",
                 "-x", "0.0",
                 "-y", "0.0",

@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <sdf version="1.8">
-  <world name="campus_test">
+  <world name="test_arena">
     <physics name="1ms" type="ignored">
       <max_step_size>0.002</max_step_size>
       <real_time_factor>1.0</real_time_factor>
@@ -45,7 +45,7 @@
       </link>
     </model>
 
-    <!-- Simple 16m x 16m campus courtyard walls & obstacles for SLAM + Nav2 testing -->
+    <!-- 16m x 16m enclosed test arena for SLAM + Nav2 -->
     <model name="courtyard_walls">
       <static>true</static>
       <link name="walls">

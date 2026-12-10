@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """
-Parametric rough 3D CAD generator for the Smart Campus AMR.
-Matches specifications from IRF_.pptx and IRF_Project_Status_Presentation_Final1.pptx:
+Parametric 3D CAD generator for a 6-wheel mid-drive AMR platform.
   - Frame: 800 x 480 mm 3030 T-slot aluminium (618 mm overall width incl. drive wheels)
   - Ground clearance: 125 mm (with 500x350x8 mm UHMWPE belly skid plate)
   - Drivetrain: 6-wheel mid-drive diff-drive (2x 250x63 mm PU wheels + 4x 125x50 mm casters)
-  - Modules: 25.6V 36Ah LiFePO4 battery, 420x280x140 mm Quick-Dock Pod,
-             400x300x330 mm 40L Al 5052-H32 bin + rear cradle & 1500N actuator
+  - Modules: 25.6V 36Ah LiFePO4 battery, 420x280x140 mm IP67 Quick-Dock Pod,
+             400x300x330 mm 40L Al 5052-H32 payload bay + rear cradle & 1500N actuator
   - Sensors: Unitree 4D LiDAR L2 (360° mast), Luxonis OAK-D Lite RGB-D,
              u-blox NEO-M9N GNSS, 4x VL53L1X ToF corners, BNO085 IMU, E-stop & antennas
 
 Coordinate convention for all exported meshes:
   +X = forward, +Y = left, +Z = up
-  - Chassis/pod/bin/caster meshes are exported in `base_link` frame (origin at Z = 0.125 m above floor).
+  - Chassis/pod/payload meshes are exported in `base_link` frame (origin at Z = 0.125 m above floor).
   - Drive wheel, LiDAR, and OAK-D meshes are exported centered at their respective link origins.
   - Full assembly STEP is exported in `base_footprint` frame (floor at Z = 0) in millimeters.
 """
@@ -38,7 +37,7 @@ from build123d import (
 
 ROOT = Path(__file__).resolve().parent.parent
 CAD_DIR = ROOT / "cad"
-MESH_DIR = ROOT / "campus_amr_sim" / "meshes"
+MESH_DIR = ROOT / "ros2" / "amr_sim" / "meshes"
 PREVIEW_PATH = CAD_DIR / "amr_preview.png"
 
 # Key dimensions in millimeters
@@ -170,10 +169,10 @@ def build_quick_dock_pod():
     return Compound(children=parts)
 
 
-def build_waste_bin_module():
-    """Build 40L Al 5052-H32 Waste Bin (400 x 300 x 330 mm) + rear cradle + 1500N actuator + ramp."""
+def build_payload_bay_module():
+    """Build 40L Al 5052-H32 Payload Bay (400 x 300 x 330 mm) + rear cradle + 1500N actuator + ramp."""
     parts = []
-    # 40L Waste Bin (400 x 300 x 330 mm) in rear bay (x = -195 mm, z = 165..495 mm)
+    # 40L Payload Bay (400 x 300 x 330 mm) in rear bay (x = -195 mm, z = 165..495 mm)
     parts.append(box_at(400.0, 300.0, 330.0, -195.0, 0.0, 165.0 + 165.0))
     # Rear pivot cradle arms
     for sy in (-1, 1):
@@ -262,7 +261,7 @@ def render_preview(meshes_with_colors, out_path: Path):
             pane.set_edgecolor((0.22, 0.27, 0.34, 0.5))
 
     fig.suptitle(
-        "Smart Campus AMR — Rough CAD Model (800×618×565 mm | 250 mm Mid-Drive + 4×125 mm Casters)",
+        "6-Wheel Mid-Drive AMR — CAD Model (800×618×575 mm | 250 mm Drive + 4×125 mm Casters)",
         color="#f0f6fc",
         fontsize=13,
         fontweight="bold",
@@ -279,7 +278,7 @@ def main():
 
     chassis = build_chassis_frame()
     pod = build_quick_dock_pod()
-    bin_mod = build_waste_bin_module()
+    payload_bay = build_payload_bay_module()
     wheel = build_drive_wheel()
     lidar = build_lidar_l2()
     oakd = build_oakd_lite()
@@ -288,21 +287,21 @@ def main():
     placed_parts = [
         chassis,
         pod,
-        bin_mod,
+        payload_bay,
         Location((0.0, TRACK_HALF, WHEEL_RADIUS)) * wheel,
         Location((0.0, -TRACK_HALF, WHEEL_RADIUS)) * wheel,
         Location((220.0, 0.0, 575.0)) * lidar,
         Location((375.0, 0.0, 350.0), (0, 10, 0)) * oakd,
     ]
     assembly = Compound(children=placed_parts)
-    step_path = CAD_DIR / "campus_amr_assembly.step"
+    step_path = CAD_DIR / "amr_assembly.step"
     export_step(assembly, str(step_path))
 
     # Export URDF/Gazebo STL meshes in meters
-    # Chassis, pod, and bin are exported relative to base_link (Z_base_link = +0.125 m above floor)
+    # Chassis, pod, and payload bay are exported relative to base_link (Z_base_link = +0.125 m above floor)
     m_chassis = export_mesh_meters(chassis, MESH_DIR / "chassis_frame.stl", z_offset_mm=-WHEEL_RADIUS)
     m_pod = export_mesh_meters(pod, MESH_DIR / "quick_dock_pod.stl", z_offset_mm=-WHEEL_RADIUS)
-    m_bin = export_mesh_meters(bin_mod, MESH_DIR / "waste_bin.stl", z_offset_mm=-WHEEL_RADIUS)
+    m_bin = export_mesh_meters(payload_bay, MESH_DIR / "payload_bay.stl", z_offset_mm=-WHEEL_RADIUS)
     m_wheel = export_mesh_meters(wheel, MESH_DIR / "drive_wheel.stl", z_offset_mm=0.0)
     m_lidar = export_mesh_meters(lidar, MESH_DIR / "lidar_l2.stl", z_offset_mm=0.0)
     m_oakd = export_mesh_meters(oakd, MESH_DIR / "oakd_lite.stl", z_offset_mm=0.0)

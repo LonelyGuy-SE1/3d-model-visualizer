@@ -1,4 +1,4 @@
-export const PARTS = [
+export const SAMPLE_PARTS = [
   {
     id: 'chassis',
     name: '3030 Chassis, Casters & Skid',
@@ -12,11 +12,9 @@ export const PARTS = [
     rotation: [0, 0, 0],
     explodeOffset: [0, 0, 0],
     link: 'base_link',
-    dims: '800 × 480 mm frame, 125 mm clearance',
     material: '6061-T6 3030 T-slot + 8 mm UHMWPE skid',
-    mass: '~29.5 kg (incl. motors, battery, casters)',
     description:
-      'Zero-weld bolted 3030 T-slot Al frame with 500×350×8 mm UHMWPE belly armor, dual Yalu 250W motors, offset swingarms, 4×125 mm corner swivel casters with spring-bogie shocks, 4× VL53L1X corner ToF pods, and low-mounted 25.6V 36Ah LiFePO4 battery.',
+      'Bolted 3030 T-slot aluminum chassis with 8 mm UHMWPE belly skid, dual 250W drive motors, offset swingarms, 4×125 mm corner swivel casters, corner ToF mounts, and low-mounted LiFePO4 battery.',
   },
   {
     id: 'pod',
@@ -31,17 +29,15 @@ export const PARTS = [
     rotation: [0, 0, 0],
     explodeOffset: [0.06, 0, 0.16],
     link: 'base_link',
-    dims: '280 × 420 × 140 mm',
     material: 'Basalt / Epoxy + PVC Foam Core (IP67)',
-    mass: '2.5 kg (pod + compute + BMS)',
     description:
-      'Removable IP67 docking bay housing NVIDIA Jetson Orin Nano Super 8GB, Holybro Pixhawk 6C, ESP32-S3 micro-ROS bridge, Cytron MDDS30 driver, 60A CAN BMS, E-Stop switch, u-blox NEO-M9N GNSS puck, and dual RF antennas.',
+      'Modular IP67 electronics pod housing Jetson Orin Nano, Pixhawk 6C, ESP32-S3 micro-ROS bridge, motor driver, BMS, E-Stop, GNSS puck, and dual RF antennas.',
   },
   {
-    id: 'bin',
-    name: '40L Waste Bin & Actuator',
+    id: 'payload',
+    name: '40L Payload Bay & Actuator',
     badge: 'Payload Module',
-    file: './meshes/waste_bin.stl',
+    file: './meshes/payload_bay.stl',
     color: 0x10b981,
     swatch: '#10b981',
     metalness: 0.35,
@@ -50,15 +46,13 @@ export const PARTS = [
     rotation: [0, 0, 0],
     explodeOffset: [-0.08, 0, 0.18],
     link: 'base_link',
-    dims: '400 × 300 × 330 mm (40 L)',
-    material: 'Marine-grade Al 5052-H32 + Al 6063 cradle',
-    mass: '3.75 kg empty (up to 43.75 kg loaded)',
+    material: 'Al 5052-H32 + Al 6063 cradle',
     description:
-      'Corrosion-resistant rear payload bin docked onto a 24V 1500N linear lift/dump actuator and 300 mm passive intake flap.',
+      '40L rear payload bay mounted on a pivot cradle with a 24V 1500N linear actuator and rear intake ramp.',
   },
   {
     id: 'left_wheel',
-    name: 'Left Mid-Drive Wheel (250 mm)',
+    name: 'Left Mid-Drive Wheel',
     badge: 'Drivetrain',
     file: './meshes/drive_wheel.stl',
     color: 0x1e293b,
@@ -69,15 +63,13 @@ export const PARTS = [
     rotation: [0, 0, 0],
     explodeOffset: [0, 0.14, 0],
     link: 'left_wheel_link',
-    dims: 'Ø250 × 63 mm tread',
     material: 'Foam-filled PU tire + EN8 hub',
-    mass: '2.10 kg',
     description:
-      'Active differential-drive wheel driven via 1.33:1 HTD-5M belt (40 N·m/wheel) with 600 PPR quadrature encoder feedback.',
+      '250×63 mm mid-drive wheel coupled via 1.33:1 HTD-5M belt with 600 PPR quadrature encoder.',
   },
   {
     id: 'right_wheel',
-    name: 'Right Mid-Drive Wheel (250 mm)',
+    name: 'Right Mid-Drive Wheel',
     badge: 'Drivetrain',
     file: './meshes/drive_wheel.stl',
     color: 0x1e293b,
@@ -88,11 +80,9 @@ export const PARTS = [
     rotation: [0, 0, 0],
     explodeOffset: [0, -0.14, 0],
     link: 'right_wheel_link',
-    dims: 'Ø250 × 63 mm tread',
     material: 'Foam-filled PU tire + EN8 hub',
-    mass: '2.10 kg',
     description:
-      'Active differential-drive wheel driven via 1.33:1 HTD-5M belt (40 N·m/wheel) with 600 PPR quadrature encoder feedback.',
+      '250×63 mm mid-drive wheel coupled via 1.33:1 HTD-5M belt with 600 PPR quadrature encoder.',
   },
   {
     id: 'lidar',
@@ -107,16 +97,14 @@ export const PARTS = [
     rotation: [0, 0, 0],
     explodeOffset: [0, 0, 0.24],
     link: 'lidar_link',
-    dims: 'Ø75 × 65 mm @ Z = 575 mm',
     material: 'Anodized sensor housing + optical dome',
-    mass: '0.23 kg',
     description:
-      '360° × 96° 4D LiDAR mounted on an unobstructed top sensor arch above the 40L bin, feeding SLAM Toolbox and Nav2 costmaps (/scan).',
+      '360° × 96° 4D LiDAR mounted on an unobstructed top sensor arch above the payload bay.',
   },
   {
     id: 'oakd',
     name: 'Luxonis OAK-D Lite RGB-D',
-    badge: 'Vision & Edge AI',
+    badge: 'Vision',
     file: './meshes/oakd_lite.stl',
     color: 0xf59e0b,
     swatch: '#f59e0b',
@@ -126,18 +114,17 @@ export const PARTS = [
     rotation: [0, (10 * Math.PI) / 180, 0],
     explodeOffset: [0.16, 0, 0.06],
     link: 'camera_link',
-    dims: '91 × 28 × 17.5 mm @ Z = 350 mm',
     material: 'CNC aluminum enclosure (10° downward tilt)',
-    mass: '0.061 kg',
     description:
-      '4K RGB + stereo depth camera with onboard 4 TOPS VPU for YOLOv8 litter detection and kerb/drop obstacle checking (/camera/image_raw, /camera/points).',
+      '4K RGB + stereo depth camera with onboard VPU mounted on the front face.',
   },
 ];
 
 export const MESH_DOWNLOADS = [
+  { label: 'amr_assembly.step', href: './amr_assembly.step' },
   { label: 'chassis_frame.stl', href: './meshes/chassis_frame.stl' },
   { label: 'quick_dock_pod.stl', href: './meshes/quick_dock_pod.stl' },
-  { label: 'waste_bin.stl', href: './meshes/waste_bin.stl' },
+  { label: 'payload_bay.stl', href: './meshes/payload_bay.stl' },
   { label: 'drive_wheel.stl', href: './meshes/drive_wheel.stl' },
   { label: 'lidar_l2.stl', href: './meshes/lidar_l2.stl' },
   { label: 'oakd_lite.stl', href: './meshes/oakd_lite.stl' },

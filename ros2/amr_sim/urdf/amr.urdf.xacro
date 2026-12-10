@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
-<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="campus_amr">
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="amr">
 
   <!-- Optional payload mass argument (0 kg empty, up to 40 kg max payload) -->
   <xacro:arg name="payload_mass" default="0.0"/>
-  <xacro:property name="pkg" value="campus_amr_sim"/>
+  <xacro:property name="pkg" value="amr_sim"/>
 
   <!-- Materials -->
   <material name="aluminum">
@@ -53,7 +53,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="package://${pkg}/meshes/waste_bin.stl"/>
+        <mesh filename="package://${pkg}/meshes/payload_bay.stl"/>
       </geometry>
       <material name="bin_green"/>
     </visual>
