@@ -158,12 +158,12 @@ function buildSampleOverlays() {
   nav2Group.clear();
   tfGroup.clear();
 
-  // LiDAR 360° disc at Z = 0.615 m
+  // LiDAR 360° disc at Z = 0.660 m
   const disc = new THREE.Mesh(
     new THREE.RingGeometry(0.12, 1.7, 64),
     new THREE.MeshBasicMaterial({ color: 0xff6b1a, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
   );
-  disc.position.set(0.22, 0, 0.615);
+  disc.position.set(0.22, 0, 0.660);
   sensorGroup.add(disc);
 
   // Depth camera frustum at (0.424, 0, 0.305)
@@ -188,13 +188,13 @@ function buildSampleOverlays() {
   oakdPivot.add(new THREE.LineSegments(fGeo, new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.65 })));
   sensorGroup.add(oakdPivot);
 
-  // Nav2 footprint & inflation
+  // Nav2 footprint & inflation (encloses +0.436 m camera nose and +-0.314 m drive wheels)
   const fpGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(0.43, 0.32, 0.004),
-    new THREE.Vector3(0.43, -0.32, 0.004),
-    new THREE.Vector3(-0.43, -0.32, 0.004),
-    new THREE.Vector3(-0.43, 0.32, 0.004),
-    new THREE.Vector3(0.43, 0.32, 0.004),
+    new THREE.Vector3(0.45, 0.33, 0.004),
+    new THREE.Vector3(0.45, -0.33, 0.004),
+    new THREE.Vector3(-0.43, -0.33, 0.004),
+    new THREE.Vector3(-0.43, 0.33, 0.004),
+    new THREE.Vector3(0.45, 0.33, 0.004),
   ]);
   nav2Group.add(new THREE.Line(fpGeo, new THREE.LineBasicMaterial({ color: 0xa3e635 })));
   nav2Group.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0.006), 0.52, 0xa3e635, 0.1, 0.06));
@@ -210,7 +210,7 @@ function buildSampleOverlays() {
     [0, 0, 0.125],
     [0, 0.282, 0.125],
     [0, -0.282, 0.125],
-    [0.22, 0, 0.615],
+    [0.22, 0, 0.660],
     [0.424, 0, 0.305],
     [0, 0, 0.21],
   ]) {

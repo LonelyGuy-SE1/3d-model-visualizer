@@ -132,17 +132,17 @@ def build_chassis_frame():
     # 6 mm Aluminium Top Deck Plate (Z = 315..321 mm)
     parts.append(box_at(FRAME_L, FRAME_W, DECK_T, 0.0, 0.0, UPPER_RAIL_Z0 + RAIL_T + DECK_T / 2.0, ch=1.5))
 
-    # Heightened Rear & Side 3030 Payload Retention Frame (Z = 321..510 mm, stops payload slide-back)
-    cage_h = 185.0
+    # Heightened Rear & Side 3030 Payload Retention Frame (Z = 321..536 mm, stops payload slide-back)
+    cage_h = 215.0
     cage_z_mid = DECK_TOP_Z + cage_h / 2.0
-    cage_top_z = DECK_TOP_Z + cage_h - 15.0  # top rail center = 491 mm
+    cage_top_z = DECK_TOP_Z + cage_h - 13.0
     # 4x rear bay vertical posts (at x = -385 and x = +35, y = +-225 mm -> outside payload y = +-195 mm)
     for cx in (-385.0, 35.0):
         for sy in (-1, 1):
             parts.append(box_at(26.0, 26.0, cage_h, cx, sy * y_rail, cage_z_mid, ch=2.0))
     # Rear retention crossbar + mid safety bar (prevents backward payload slip)
     parts.append(box_at(26.0, FRAME_W - 52.0, 26.0, -385.0, 0.0, cage_top_z, ch=2.0))
-    parts.append(box_at(20.0, FRAME_W - 52.0, 20.0, -385.0, 0.0, DECK_TOP_Z + 95.0, ch=1.5))
+    parts.append(box_at(20.0, FRAME_W - 52.0, 20.0, -385.0, 0.0, DECK_TOP_Z + 108.0, ch=1.5))
     # Side retention rails (x = -372..+22 mm)
     for sy in (-1, 1):
         parts.append(box_at(394.0, 24.0, 24.0, -175.0, sy * y_rail, cage_top_z, ch=2.0))
@@ -233,11 +233,10 @@ def build_quick_dock_pod():
 
 
 def build_payload_bay_module():
-    """Open-top flanged 40L Payload Bin seated inside the rear 3030 retention cage."""
+    """Open-top flanged 40.0 L Payload Bin (374x360x297 mm internal) seated inside retention cage."""
     parts = []
     z_deck = DECK_TOP_Z  # 321 mm
-    # Base mounting pads inside retention frame (x = -368..+20 -> cx = -174, w = 376 mm)
-    parts.extend(hollow_box_bin(lx=380.0, wy=372.0, hz=256.0, wall=8.0, cx=-174.0, cy=0.0, cz_bottom=z_deck))
+    parts.extend(hollow_box_bin(lx=390.0, wy=376.0, hz=305.0, wall=8.0, cx=-174.0, cy=0.0, cz_bottom=z_deck))
     return Compound(children=parts)
 
 
@@ -355,7 +354,7 @@ def main():
 
     wheel_l = Location((0.0, TRACK_HALF, WHEEL_RADIUS)) * wheel
     wheel_r = Location((0.0, -TRACK_HALF, WHEEL_RADIUS)) * wheel
-    lidar_placed = Location((220.0, 0.0, 615.0)) * lidar
+    lidar_placed = Location((220.0, 0.0, 660.0)) * lidar
     oakd_placed = Location((424.0, 0.0, 305.0), (0, 10, 0)) * oakd
 
     verify_no_intersections([
@@ -392,7 +391,7 @@ def main():
         (shifted(m_payload, dz=0.125), "#10b981"),
         (shifted(m_wheel, dy=TRACK_HALF * 0.001, dz=0.125), "#1e293b"),
         (shifted(m_wheel, dy=-TRACK_HALF * 0.001, dz=0.125), "#1e293b"),
-        (shifted(m_lidar, dx=0.220, dz=0.615), "#ef4444"),
+        (shifted(m_lidar, dx=0.220, dz=0.660), "#ef4444"),
         (shifted(m_oakd, dx=0.424, dz=0.305, pitch_deg=10.0), "#f59e0b"),
     ], PREVIEW_PATH)
 

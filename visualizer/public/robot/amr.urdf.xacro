@@ -58,11 +58,23 @@
       <material name="payload_green"/>
     </visual>
 
-    <!-- Simplified chassis collision box preserving 125 mm ground clearance -->
+    <!-- Simplified chassis + pod + payload collision boxes preserving 125 mm ground clearance -->
     <collision>
-      <origin xyz="0 0 0.185" rpy="0 0 0"/>
+      <origin xyz="0 0 0.098" rpy="0 0 0"/>
       <geometry>
-        <box size="0.800 0.480 0.370"/>
+        <box size="0.800 0.480 0.196"/>
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.240 0 0.259" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.284 0.424 0.125"/>
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="-0.174 0 0.349" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.390 0.376 0.305"/>
       </geometry>
     </collision>
 
@@ -144,7 +156,7 @@
   <xacro:drive_wheel prefix="left" y_offset="0.282"/>
   <xacro:drive_wheel prefix="right" y_offset="-0.282"/>
 
-  <!-- 360 deg 4D LiDAR L2 (Z = 0.615 m from floor) -->
+  <!-- 360 deg 4D LiDAR L2 (Z = 0.660 m from floor) -->
   <link name="lidar_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -168,7 +180,7 @@
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/>
     <child link="lidar_link"/>
-    <origin xyz="0.220 0.0 0.490" rpy="0 0 0"/>
+    <origin xyz="0.220 0.0 0.535" rpy="0 0 0"/>
   </joint>
 
   <!-- OAK-D Lite RGB-D Camera (Z = 0.305 m from floor, 10 deg downward pitch) -->

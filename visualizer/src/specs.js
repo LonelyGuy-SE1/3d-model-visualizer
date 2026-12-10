@@ -71,7 +71,7 @@ export const SAMPLE_PARTS = [
     file: './meshes/lidar_l2.stl',
     color: 0xf43f5e,
     swatch: '#f43f5e',
-    position: [0.22, 0.0, 0.615],
+    position: [0.22, 0.0, 0.66],
     rotation: [0, 0, 0],
     explodeOffset: [0, 0, 0.24],
     link: 'lidar_link',
