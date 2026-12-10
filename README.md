@@ -1,13 +1,16 @@
-# AXIS // 3D CAD & URDF Workbench
+# 3D Visualizer
 
-Lightweight dark-mode 3D model visualizer and URDF/Xacro code inspector built with Three.js and Vite.
+Browser-based 3D model and URDF/Xacro visualizer.
 
-## Features
+**Live:** https://lonelyguy-se1.github.io/3d-model-visualizer/
 
-- Load and inspect `.stl`, `.obj`, `.glb`, `.gltf`, and `.urdf` models via **LOAD MODEL** or drag-and-drop.
-- Source unit conversion (`m`, `mm`, `cm`, `in`), up-axis switching (`Z-Up` / `Y-Up`), and one-click **ZERO GROUND**.
-- Built-in split/full **Code Visualizer & Live URDF Editor** (`amr.urdf.xacro`, `gazebo.xacro`, `nav2_params.yaml`, and live `sandbox.urdf` rendering).
-- On-demand WebGL rendering (zero idle GPU usage) with wireframe, bounding-box dimensions, triangle counts, and coordinate frame overlays.
+![3D View](docs/preview-3d.png)
+
+![Split View](docs/preview-split.png)
+
+## Supported Formats
+
+- `.stl`, `.obj`, `.glb`, `.gltf`, `.urdf` (drag-and-drop or **LOAD MODEL**)
 
 ## Run Locally
 
