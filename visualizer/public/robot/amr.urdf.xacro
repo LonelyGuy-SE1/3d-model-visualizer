@@ -144,7 +144,7 @@
   <xacro:drive_wheel prefix="left" y_offset="0.282"/>
   <xacro:drive_wheel prefix="right" y_offset="-0.282"/>
 
-  <!-- 360 deg 4D LiDAR L2 (Z = 0.735 m from floor) -->
+  <!-- 360 deg 4D LiDAR L2 (Z = 0.615 m from floor) -->
   <link name="lidar_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -168,7 +168,7 @@
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/>
     <child link="lidar_link"/>
-    <origin xyz="0.220 0.0 0.610" rpy="0 0 0"/>
+    <origin xyz="0.220 0.0 0.490" rpy="0 0 0"/>
   </joint>
 
   <!-- OAK-D Lite RGB-D Camera (Z = 0.305 m from floor, 10 deg downward pitch) -->

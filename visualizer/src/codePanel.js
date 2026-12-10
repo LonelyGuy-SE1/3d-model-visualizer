@@ -1,54 +1,9 @@
 import * as THREE from 'three';
 
-const DEFAULT_SANDBOX_URDF = `<?xml version="1.0"?>
-<robot name="custom_bot">
-  <!-- Edit links/joints below and click RENDER URDF -->
-  <link name="base_link">
-    <visual>
-      <origin xyz="0 0 0.14" rpy="0 0 0"/>
-      <geometry>
-        <box size="0.60 0.42 0.12"/>
-      </geometry>
-      <material name="gunmetal"><color rgba="0.35 0.38 0.44 1.0"/></material>
-    </visual>
-  </link>
-
-  <link name="left_wheel">
-    <visual>
-      <origin xyz="0 0.24 0.10" rpy="1.5708 0 0"/>
-      <geometry>
-        <cylinder radius="0.10" length="0.05"/>
-      </geometry>
-      <material name="tire"><color rgba="0.12 0.13 0.16 1.0"/></material>
-    </visual>
-  </link>
-
-  <link name="right_wheel">
-    <visual>
-      <origin xyz="0 -0.24 0.10" rpy="1.5708 0 0"/>
-      <geometry>
-        <cylinder radius="0.10" length="0.05"/>
-      </geometry>
-      <material name="tire"><color rgba="0.12 0.13 0.16 1.0"/></material>
-    </visual>
-  </link>
-
-  <link name="lidar_link">
-    <visual>
-      <origin xyz="0.18 0 0.24" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="0.04" length="0.06"/>
-      </geometry>
-      <material name="amber"><color rgba="1.0 0.42 0.10 1.0"/></material>
-    </visual>
-  </link>
-</robot>`;
-
 const CODE_FILES = {
   urdf: { filename: 'amr.urdf.xacro', url: './robot/amr.urdf.xacro', lang: 'xml', content: '' },
   gazebo: { filename: 'gazebo.xacro', url: './robot/gazebo.xacro', lang: 'xml', content: '' },
   nav2: { filename: 'nav2_params.yaml', url: './robot/nav2_params.yaml', lang: 'yaml', content: '' },
-  sandbox: { filename: 'sandbox.urdf', url: null, lang: 'xml', content: DEFAULT_SANDBOX_URDF },
 };
 
 function escHtml(s) {
@@ -106,7 +61,6 @@ export function parseSimpleUrdf(xmlText) {
     }
   });
 
-  // Resolve joint transforms relative to parent if simple tree
   const jointsByChild = new Map();
   doc.querySelectorAll('joint').forEach((j) => {
     const child = j.querySelector('child')?.getAttribute('link');
@@ -155,7 +109,7 @@ export function parseSimpleUrdf(xmlText) {
         const r = Number(cyl.getAttribute('radius') || 0.05);
         const len = Number(cyl.getAttribute('length') || 0.1);
         geo = new THREE.CylinderGeometry(r, r, len, 28);
-        geo.rotateX(Math.PI / 2); // Three cylinder is Y-axis; URDF cylinder is Z-axis
+        geo.rotateX(Math.PI / 2);
       } else if (sph) {
         const r = Number(sph.getAttribute('radius') || 0.05);
         geo = new THREE.SphereGeometry(r, 20, 16);
@@ -174,11 +128,7 @@ export function parseSimpleUrdf(xmlText) {
         }
       }
 
-      const mesh = new THREE.Mesh(
-        geo,
-        new THREE.MeshLambertMaterial({ color })
-      );
-
+      const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
       const org = vis.querySelector('origin');
       const xyz = (org?.getAttribute('xyz') || '0 0 0').trim().split(/\s+/).map(Number);
       const rpy = (org?.getAttribute('rpy') || '0 0 0').trim().split(/\s+/).map(Number);
@@ -222,8 +172,8 @@ export function initCodeDock({ onRenderUrdf }) {
     viewEl.innerHTML = entry.lang === 'yaml' ? highlightYaml(entry.content) : highlightXml(entry.content);
     editorEl.value = entry.content;
 
-    const isUrdf = entry.lang === 'xml';
-    btnRender.classList.toggle('hidden', !isUrdf);
+    const canRender = entry.lang === 'xml' && activeKey === 'urdf' && entry.content.includes('<box') || entry.content.includes('<cylinder') || entry.content.includes('<sphere');
+    btnRender.classList.toggle('hidden', !canRender);
   }
 
   async function selectTab(key) {
@@ -298,9 +248,9 @@ export function initCodeDock({ onRenderUrdf }) {
       });
     },
     setCustomUrdf(text, filename) {
-      CODE_FILES.sandbox.content = text;
-      if (filename) CODE_FILES.sandbox.filename = filename;
-      selectTab('sandbox');
+      CODE_FILES.urdf.content = text;
+      if (filename) CODE_FILES.urdf.filename = filename;
+      selectTab('urdf');
     },
   };
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Parametric 3D CAD generator for a 6-wheel mid-drive AMR platform.
-All subsystems are positioned with explicit mechanical clearances (zero interpenetration).
+All subsystems are mechanically supported and verified for zero solid intersection.
 
 Coordinate convention for exported meshes:
   +X = forward, +Y = left, +Z = up
@@ -34,7 +34,6 @@ CAD_DIR = ROOT / "cad"
 MESH_DIR = ROOT / "ros2" / "amr_sim" / "meshes"
 PREVIEW_PATH = CAD_DIR / "amr_preview.png"
 
-# Key dimensions in millimeters
 WHEEL_RADIUS = 125.0
 WHEEL_WIDTH = 63.0
 TRACK_HALF = 282.0  # inner wheel face at +-250.5 mm (10.5 mm clear of 480 mm frame)
@@ -72,7 +71,7 @@ def cyl_x_at(r: float, h: float, cx: float, cy: float, cz: float):
 
 
 def build_chassis_frame():
-    """Build 3030 T-slot Al frame, deck plate, UHMWPE skid, motors, swingarms, casters, and battery."""
+    """Build 3030 T-slot Al frame, deck plate, belly skid, mounted motors/battery, and casters."""
     parts = []
 
     z_low = LOWER_RAIL_Z0 + RAIL_T / 2.0  # 148 mm
@@ -85,7 +84,7 @@ def build_chassis_frame():
         parts.append(box_at(FRAME_L, RAIL_T, RAIL_T, 0, sy * y_rail, z_low))
         parts.append(box_at(FRAME_L, RAIL_T, RAIL_T, 0, sy * y_rail, z_high))
 
-    # Lower 420 mm cross members (between longitudinal rails)
+    # Lower 420 mm cross members
     for cx in (-385.0, -190.0, 0.0, 190.0, 385.0):
         parts.append(box_at(RAIL_T, cross_w, RAIL_T, cx, 0, z_low))
 
@@ -106,13 +105,17 @@ def build_chassis_frame():
     # 8 mm UHMWPE belly skid plate (500 x 350 x 8 mm, Z = 125..133 mm)
     parts.append(box_at(500.0, 350.0, SKID_T, 0.0, 0.0, GROUND_CLEARANCE + SKID_T / 2.0))
 
-    # 25.6V 36Ah LiFePO4 Battery Pack (147 x 203 x 145 mm) between x=0 and x=+190 cross-members
-    parts.append(box_at(147.0, 203.0, 145.0, 95.0, 0.0, LOWER_RAIL_Z0 + 145.0 / 2.0))
+    # Bolted Battery Tray + 25.6V 36Ah LiFePO4 Battery Pack (147 x 203 x 145 mm) sitting on skid
+    parts.append(box_at(160.0, 220.0, 6.0, 95.0, 0.0, LOWER_RAIL_Z0 + 3.0))
+    parts.append(box_at(147.0, 203.0, 142.0, 95.0, 0.0, LOWER_RAIL_Z0 + 6.0 + 71.0))
 
-    # 2x Yalu 250W Geared Motors inside rear-mid bay (x = -85 mm) + external offset swingarms
+    # Bolted Motor Mount Plate + 2x 250W Geared Motors (seated cleanly on lower frame)
+    parts.append(box_at(120.0, 420.0, 8.0, -85.0, 0.0, LOWER_RAIL_Z0 + RAIL_T + 4.0))  # Z = 163..171 mm
     for sy in (-1, 1):
-        parts.append(cyl_y_at(54.0, 128.0, -85.0, sy * 135.0, 219.0))
-        # Offset swingarm plate outside 480 mm frame (y = +-244.5 mm), clear of wheels (+-250.5 mm)
+        # Motor cradle + cylindrical motor body seated on motor mount plate (bottom at Z = 171 mm)
+        parts.append(box_at(90.0, 128.0, 16.0, -85.0, sy * 135.0, 179.0))
+        parts.append(cyl_y_at(48.0, 128.0, -85.0, sy * 135.0, 219.0))
+        # External offset swingarm connecting motor shaft (x=-85) to drive wheel axle (x=0)
         parts.append(box_at(135.0, 9.0, 70.0, -42.5, sy * 244.5, 192.0))
         # Drive axle stub spanning swingarm (y=244.5) to wheel inner face (y=250.5)
         parts.append(cyl_y_at(12.0, 6.0, 0.0, sy * 247.5, WHEEL_RADIUS))
@@ -123,10 +126,9 @@ def build_chassis_frame():
             cx, cy = sx * CASTER_X, sy * CASTER_Y
             parts.append(cyl_y_at(CASTER_RADIUS, CASTER_WIDTH, cx, cy, CASTER_RADIUS))
             parts.append(box_at(56.0, 62.0, 70.5, cx, cy, CASTER_RADIUS + 35.25))
-            # Corner spring-bogie shock inside side rail bay
             parts.append(cyl_z_at(14.0, upright_h - 4.0, sx * 290.0, sy * y_rail, z_up))
 
-    # 4x Corner ToF bumper pods mounted flush outside lower frame corners
+    # 4x Corner ToF bumper pods mounted flush on outer frame corners
     for sx in (-1, 1):
         for sy in (-1, 1):
             parts.append(box_at(16.0, 28.0, 24.0, sx * 408.0, sy * 195.0, z_low))
@@ -134,9 +136,9 @@ def build_chassis_frame():
     # Front nose bracket for OAK-D Lite
     parts.append(box_at(12.0, 100.0, 24.0, 406.0, 0.0, 305.0))
 
-    # Rigid LiDAR arch mounted on top of Quick-Dock Pod (Z = 461..707 mm)
-    arch_z0 = 461.0
-    arch_top_z = 698.0
+    # Rigid LiDAR arch mounted on top of Quick-Dock Pod (pod top = 446 mm -> arch top = 590 mm)
+    arch_z0 = 446.0
+    arch_top_z = 578.0
     arch_x = 220.0
     for sy in (-1, 1):
         parts.append(box_at(24.0, 24.0, arch_top_z - arch_z0, arch_x, sy * 110.0, (arch_z0 + arch_top_z) / 2.0))
@@ -146,37 +148,30 @@ def build_chassis_frame():
 
 
 def build_quick_dock_pod():
-    """IP67 Quick-Dock Pod (280 x 420 x 140 mm) sitting flush on deck plate (Z = 321..461 mm)."""
+    """IP67 Quick-Dock Pod (280 x 420 x 125 mm) sitting flush on deck plate (Z = 321..446 mm)."""
     parts = []
     z0 = DECK_TOP_Z  # 321 mm
-    parts.append(box_at(280.0, 420.0, 140.0, 240.0, 0.0, z0 + 70.0))
+    pod_h = 125.0
+    parts.append(box_at(280.0, 420.0, pod_h, 240.0, 0.0, z0 + pod_h / 2.0))
     # E-Stop switch
-    parts.append(cyl_z_at(18.0, 20.0, 330.0, 165.0, z0 + 150.0))
-    parts.append(cyl_z_at(22.0, 12.0, 330.0, 165.0, z0 + 166.0))
+    parts.append(cyl_z_at(18.0, 20.0, 330.0, 165.0, z0 + pod_h + 10.0))
+    parts.append(cyl_z_at(22.0, 12.0, 330.0, 165.0, z0 + pod_h + 26.0))
     # GNSS puck
-    parts.append(cyl_z_at(24.0, 16.0, 150.0, -145.0, z0 + 148.0))
-    # Dual RF whip antennas
-    parts.append(cyl_z_at(5.0, 110.0, 140.0, 175.0, z0 + 195.0))
-    parts.append(cyl_z_at(5.0, 95.0, 175.0, 175.0, z0 + 187.5))
+    parts.append(cyl_z_at(24.0, 16.0, 150.0, -145.0, z0 + pod_h + 8.0))
+    # Dual RF whip antennas (top at Z = 556 mm, below LiDAR Z = 615 mm)
+    parts.append(cyl_z_at(5.0, 110.0, 140.0, 175.0, z0 + pod_h + 55.0))
+    parts.append(cyl_z_at(5.0, 95.0, 175.0, 175.0, z0 + pod_h + 47.5))
     return Compound(children=parts)
 
 
 def build_payload_bay_module():
-    """40L Payload Bay (400 x 300 x 330 mm) sitting cleanly on top deck cradle (Z = 341..671 mm)."""
+    """40L Payload Bay (400 x 380 x 260 mm = 39.5 L) bolted flush onto rear top deck (Z = 321..581 mm)."""
     parts = []
     z_deck = DECK_TOP_Z  # 321 mm
-    # Cradle rails flanking payload bay on top deck (Z = 321..341 mm)
-    for sy in (-1, 1):
-        parts.append(box_at(400.0, 18.0, 20.0, -185.0, sy * 162.0, z_deck + 10.0))
-    # Floor cradle cross-bars (Z = 321..341 mm)
-    for cx in (-350.0, -20.0):
-        parts.append(box_at(24.0, 306.0, 20.0, cx, 0.0, z_deck + 10.0))
-    # 40L Payload Bay (400 x 300 x 330 mm) above cradle (Z = 341..671 mm)
-    parts.append(box_at(400.0, 300.0, 330.0, -185.0, 0.0, z_deck + 20.0 + 165.0))
-    # 24V 1500N Linear lift actuator in gap between payload bay and pod
-    parts.append(Location((48.0, 0.0, z_deck + 85.0), (0, -20, 0)) * Cylinder(16.0, 160.0))
-    # Rear intake ramp behind rear frame (x < -405 mm)
-    parts.append(Location((-450.0, 0.0, 220.0), (0, 24, 0)) * Box(10.0, 280.0, 160.0))
+    # Base mounting flange bolted to top deck (Z = 321..333 mm)
+    parts.append(box_at(410.0, 390.0, 12.0, -180.0, 0.0, z_deck + 6.0))
+    # 40L Payload enclosure (400 x 380 x 245 mm, Z = 333..578 mm)
+    parts.append(box_at(400.0, 380.0, 245.0, -180.0, 0.0, z_deck + 12.0 + 122.5))
     return Compound(children=parts)
 
 
@@ -210,14 +205,13 @@ def export_mesh_meters(shape, out_path: Path, z_offset_mm: float = 0.0):
 
 
 def verify_no_intersections(named_shapes):
-    """Verify major assembly subsystems have zero solid intersection volume."""
     for i in range(len(named_shapes)):
         n1, s1 = named_shapes[i]
         for j in range(i + 1, len(named_shapes)):
             n2, s2 = named_shapes[j]
             inter = s1.intersect(s2)
             vol = sum(sol.volume for sol in inter.solids()) if inter else 0.0
-            if vol > 1.0:  # > 1 mm^3 tolerance
+            if vol > 1.0:
                 raise RuntimeError(f"Physical collision detected between {n1} and {n2}: {vol:.1f} mm^3")
             print(f"Clearance OK: {n1} <-> {n2} (overlap={vol:.2f} mm^3)")
 
@@ -275,7 +269,7 @@ def main():
 
     wheel_l = Location((0.0, TRACK_HALF, WHEEL_RADIUS)) * wheel
     wheel_r = Location((0.0, -TRACK_HALF, WHEEL_RADIUS)) * wheel
-    lidar_placed = Location((220.0, 0.0, 735.0)) * lidar
+    lidar_placed = Location((220.0, 0.0, 615.0)) * lidar
     oakd_placed = Location((424.0, 0.0, 305.0), (0, 10, 0)) * oakd
 
     verify_no_intersections([
@@ -312,7 +306,7 @@ def main():
         (shifted(m_payload, dz=0.125), "#10b981"),
         (shifted(m_wheel, dy=TRACK_HALF * 0.001, dz=0.125), "#1e293b"),
         (shifted(m_wheel, dy=-TRACK_HALF * 0.001, dz=0.125), "#1e293b"),
-        (shifted(m_lidar, dx=0.220, dz=0.735), "#ef4444"),
+        (shifted(m_lidar, dx=0.220, dz=0.615), "#ef4444"),
         (shifted(m_oakd, dx=0.424, dz=0.305, pitch_deg=10.0), "#f59e0b"),
     ], PREVIEW_PATH)
 

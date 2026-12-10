@@ -9,14 +9,11 @@
   </head>
   <body>
     <div id="app">
-      <!-- Header Strip -->
+      <!-- Header -->
       <header class="topbar">
         <div class="brand">
           <img class="brand-icon" src="./favicon.png" alt="Logo" width="24" height="24" />
-          <div>
-            <div class="brand-title">3D VISUALIZER</div>
-            <div class="brand-sub">STL · OBJ · GLTF · URDF · XACRO</div>
-          </div>
+          <div class="brand-title">3D VISUALIZER</div>
         </div>
 
         <div class="toolbar-center">
@@ -49,14 +46,14 @@
         <aside id="rack-left" class="rack rack-left">
           <section class="rack-block">
             <div class="block-head">
-              <span>01 // SCENE TREE</span>
+              <span>SCENE TREE</span>
               <span id="obj-badge" class="mono dim">07</span>
             </div>
             <div id="part-toggles" class="tree-list"></div>
           </section>
 
-          <section class="rack-block">
-            <div class="block-head"><span>02 // TRANSFORM</span></div>
+          <section id="transform-block" class="rack-block hidden">
+            <div class="block-head"><span>IMPORT OPTIONS</span></div>
             <div class="field-row">
               <label for="unit-select">UNITS</label>
               <select id="unit-select" class="hw-select">
@@ -75,39 +72,14 @@
             </div>
             <div class="btn-pair">
               <button id="btn-center" class="hw-btn small">ZERO GROUND</button>
-              <button id="btn-clear" class="hw-btn small">PURGE</button>
+              <button id="btn-clear" class="hw-btn small">CLEAR</button>
             </div>
           </section>
 
           <section class="rack-block">
-            <div class="block-head"><span>03 // OVERLAYS</span></div>
+            <div class="block-head"><span>OVERLAYS</span></div>
             <div id="display-switches" class="switch-stack"></div>
-
             <div id="sample-controls" class="sample-controls">
-              <div class="fader-block">
-                <div class="fader-head">
-                  <span>EXPLODE</span>
-                  <span id="explode-val" class="mono amber">0%</span>
-                </div>
-                <div id="fader-explode" class="hw-fader" data-min="0" data-max="100" data-val="0" tabindex="0" role="slider" aria-label="Exploded View">
-                  <div class="hw-fader-ticks"></div>
-                  <div class="hw-fader-fill"></div>
-                  <div class="hw-fader-cap"></div>
-                </div>
-              </div>
-
-              <div class="fader-block">
-                <div class="fader-head">
-                  <span>DRIVE RPM</span>
-                  <span id="speed-val" class="mono lime">0.0 KM/H</span>
-                </div>
-                <div id="fader-speed" class="hw-fader" data-min="0" data-max="50" data-val="0" tabindex="0" role="slider" aria-label="Wheel Drive Speed">
-                  <div class="hw-fader-ticks"></div>
-                  <div class="hw-fader-fill lime"></div>
-                  <div class="hw-fader-cap"></div>
-                </div>
-              </div>
-
               <div id="sample-switches" class="switch-stack"></div>
             </div>
           </section>
@@ -142,7 +114,7 @@
             </div>
 
             <div class="hud-strip bottom-right mono">
-              <span id="hud-frame">Z-UP // IDLE</span>
+              <span id="hud-frame">Z-UP</span>
             </div>
           </div>
 
@@ -155,7 +127,6 @@
                 <button class="code-tab active" data-file="urdf">amr.urdf.xacro</button>
                 <button class="code-tab" data-file="gazebo">gazebo.xacro</button>
                 <button class="code-tab" data-file="nav2">nav2_params.yaml</button>
-                <button class="code-tab" data-file="sandbox">sandbox.urdf</button>
               </div>
               <div class="code-actions">
                 <button id="btn-render-urdf" class="hw-btn small accent nowrap hidden">RENDER URDF</button>
@@ -177,12 +148,12 @@
         <!-- Right Rack -->
         <aside id="rack-right" class="rack rack-right">
           <section class="rack-block">
-            <div class="block-head"><span>04 // INSPECTOR</span></div>
+            <div class="block-head"><span>INSPECTOR</span></div>
             <div id="inspector-card" class="inspector-card"></div>
           </section>
 
           <section class="rack-block">
-            <div class="block-head"><span>05 // SCENE BOUNDS</span></div>
+            <div class="block-head"><span>SCENE BOUNDS</span></div>
             <div class="metric-grid">
               <div class="metric-cell"><span>SPAN X</span><strong id="scene-x" class="mono">—</strong></div>
               <div class="metric-cell"><span>SPAN Y</span><strong id="scene-y" class="mono">—</strong></div>
@@ -192,7 +163,7 @@
           </section>
 
           <section class="rack-block">
-            <div class="block-head"><span>06 // EXPORTS</span></div>
+            <div class="block-head"><span>EXPORTS</span></div>
             <div id="mesh-links" class="export-list"></div>
           </section>
         </aside>

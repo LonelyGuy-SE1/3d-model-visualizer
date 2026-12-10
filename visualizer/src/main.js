@@ -13,6 +13,7 @@ const loadingEl = document.getElementById('loading-overlay');
 const dropEl = document.getElementById('drop-overlay');
 const partTogglesEl = document.getElementById('part-toggles');
 const inspectorEl = document.getElementById('inspector-card');
+const transformBlockEl = document.getElementById('transform-block');
 const sampleControlsEl = document.getElementById('sample-controls');
 
 const scene = new THREE.Scene();
@@ -25,7 +26,7 @@ const camera = new THREE.PerspectiveCamera(
   150
 );
 camera.up.set(0, 0, 1);
-camera.position.set(1.45, -1.35, 1.0);
+camera.position.set(1.4, -1.3, 0.95);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -35,7 +36,7 @@ container.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.1;
-controls.target.set(0, 0, 0.35);
+controls.target.set(0, 0, 0.3);
 controls.minDistance = 0.05;
 controls.maxDistance = 40.0;
 
@@ -68,7 +69,6 @@ const CUSTOM_PALETTE = [0xff6b1a, 0x22d3ee, 0xa3e635, 0x94a3b8, 0xfbbf24, 0x60a5
 let sceneMode = 'sample';
 let sceneObjects = new Map();
 let selectedId = null;
-let wheelSpeedKmh = 0;
 let autoRotate = false;
 let animFrameId = null;
 let renderQueued = false;
@@ -103,26 +103,12 @@ function requestRender() {
 }
 
 function updateAnimLoop() {
-  const needsLoop = autoRotate || (sceneMode === 'sample' && wheelSpeedKmh > 0);
-  if (needsLoop && !animFrameId) {
-    let last = performance.now();
-    const tick = (now) => {
-      const dt = Math.min((now - last) / 1000, 0.08);
-      last = now;
-      if (sceneMode === 'sample' && wheelSpeedKmh > 0) {
-        const omega = wheelSpeedKmh / 3.6 / 0.125;
-        for (const id of ['left_wheel', 'right_wheel']) {
-          const e = sceneObjects.get(id);
-          if (e) e.object3D.rotation.y += omega * dt;
-        }
-      }
+  if (autoRotate && !animFrameId) {
+    const tick = () => {
       controls.update();
       renderer.render(scene, camera);
-      if (autoRotate || (sceneMode === 'sample' && wheelSpeedKmh > 0)) {
-        animFrameId = requestAnimationFrame(tick);
-      } else {
-        animFrameId = null;
-      }
+      if (autoRotate) animFrameId = requestAnimationFrame(tick);
+      else animFrameId = null;
     };
     animFrameId = requestAnimationFrame(tick);
   }
@@ -167,50 +153,17 @@ function createHardwareSwitch(containerEl, key, label, onChange) {
   containerEl.appendChild(btn);
 }
 
-function initFader(faderEl, onValue) {
-  const min = Number(faderEl.dataset.min || 0);
-  const max = Number(faderEl.dataset.max || 100);
-  const fill = faderEl.querySelector('.hw-fader-fill');
-  const cap = faderEl.querySelector('.hw-fader-cap');
-
-  function setVal(val) {
-    const clamped = Math.max(min, Math.min(max, Math.round(val)));
-    const pct = ((clamped - min) / (max - min)) * 100;
-    fill.style.width = `${pct}%`;
-    cap.style.left = `${pct}%`;
-    faderEl.dataset.val = String(clamped);
-    onValue(clamped);
-  }
-
-  function updateFromEvent(e) {
-    const rect = faderEl.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    setVal(min + ratio * (max - min));
-  }
-
-  let dragging = false;
-  faderEl.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    faderEl.setPointerCapture(e.pointerId);
-    updateFromEvent(e);
-  });
-  faderEl.addEventListener('pointermove', (e) => { if (dragging) updateFromEvent(e); });
-  faderEl.addEventListener('pointerup', () => { dragging = false; });
-
-  return { setVal };
-}
-
 function buildSampleOverlays() {
   sensorGroup.clear();
   nav2Group.clear();
   tfGroup.clear();
 
-  // LiDAR 360° disc at Z = 0.735 m
+  // LiDAR 360° disc at Z = 0.615 m
   const disc = new THREE.Mesh(
     new THREE.RingGeometry(0.12, 1.7, 64),
     new THREE.MeshBasicMaterial({ color: 0xff6b1a, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
   );
-  disc.position.set(0.22, 0, 0.735);
+  disc.position.set(0.22, 0, 0.615);
   sensorGroup.add(disc);
 
   // Depth camera frustum at (0.424, 0, 0.305)
@@ -257,7 +210,7 @@ function buildSampleOverlays() {
     [0, 0, 0.125],
     [0, 0.282, 0.125],
     [0, -0.282, 0.125],
-    [0.22, 0, 0.735],
+    [0.22, 0, 0.615],
     [0.424, 0, 0.305],
     [0, 0, 0.21],
   ]) {
@@ -429,7 +382,6 @@ function clearScene() {
   modelRoot.scale.set(1, 1, 1);
   sceneObjects.clear();
   selectedId = null;
-  wheelSpeedKmh = 0;
   sensorGroup.clear();
   nav2Group.clear();
   tfGroup.clear();
@@ -456,18 +408,19 @@ function applyCustomTransform({ centerAndGround = false } = {}) {
     }
   }
 
-  document.getElementById('hud-frame').textContent = `${up === 'y' ? 'Y→Z' : 'Z-UP'} // ${scale}×`;
+  document.getElementById('hud-frame').textContent = `${up === 'y' ? 'Y-UP' : 'Z-UP'} (${scale}×)`;
   const box = updateSceneBoundsAndBox();
   if (selectedId) selectObject(selectedId);
   else resetInspectorOverview();
   if (box) fitCameraToBox(box, 'iso');
 }
 
-function renderUrdfString(xmlText, filename = 'sandbox.urdf') {
+function renderUrdfString(xmlText, filename = 'custom.urdf') {
   const items = parseSimpleUrdf(xmlText);
   if (items.length === 0) throw new Error('No <visual> <box>/<cylinder>/<sphere> links found in URDF.');
   clearScene();
   sceneMode = 'custom';
+  transformBlockEl.classList.remove('hidden');
   sampleControlsEl.classList.add('hidden');
   document.getElementById('unit-select').value = '1';
   document.getElementById('up-select').value = 'z';
@@ -483,8 +436,6 @@ function renderUrdfString(xmlText, filename = 'sandbox.urdf') {
       link: it.name,
       mass: null,
       object3D: it.mesh,
-      basePos: it.mesh.position.clone(),
-      explodeOffset: [0, 0, 0],
       swatch: it.color,
       meshes: [it.mesh],
     });
@@ -494,18 +445,12 @@ function renderUrdfString(xmlText, filename = 'sandbox.urdf') {
   applyCustomTransform({ centerAndGround: false });
 }
 
-let explodeFaderApi = null;
-let speedFaderApi = null;
-
 async function loadSampleModel() {
   clearScene();
   sceneMode = 'sample';
+  transformBlockEl.classList.add('hidden');
   sampleControlsEl.classList.remove('hidden');
-  document.getElementById('unit-select').value = '1';
-  document.getElementById('up-select').value = 'z';
-  if (explodeFaderApi) explodeFaderApi.setVal(0);
-  if (speedFaderApi) speedFaderApi.setVal(0);
-  document.getElementById('hud-frame').textContent = 'Z-UP // IDLE';
+  document.getElementById('hud-frame').textContent = 'Z-UP';
   loadingEl.classList.remove('hidden');
 
   try {
@@ -534,7 +479,6 @@ async function loadSampleModel() {
       )
     );
 
-    // Insert in deterministic SAMPLE_PARTS order
     for (const { spec, mesh } of loaded) {
       modelRoot.add(mesh);
       sceneObjects.set(spec.id, {
@@ -544,8 +488,6 @@ async function loadSampleModel() {
         link: spec.link,
         mass: spec.mass,
         object3D: mesh,
-        basePos: new THREE.Vector3(...spec.position),
-        explodeOffset: spec.explodeOffset,
         swatch: spec.swatch,
         meshes: [mesh],
       });
@@ -584,6 +526,7 @@ async function loadUserFiles(fileList) {
 
   clearScene();
   sceneMode = 'custom';
+  transformBlockEl.classList.remove('hidden');
   sampleControlsEl.classList.add('hidden');
   loadingEl.classList.remove('hidden');
 
@@ -630,8 +573,6 @@ async function loadUserFiles(fileList) {
         link: null,
         mass: null,
         object3D: obj3d,
-        basePos: obj3d.position.clone(),
-        explodeOffset: [0, 0, 0],
         swatch,
         meshes: collectMeshes(obj3d),
       });
@@ -646,7 +587,6 @@ async function loadUserFiles(fileList) {
   }
 }
 
-// Drag-resize splitters for all panels
 function bindPanelResizer(handleEl, targetEl, axis, { min, max, invert = false }) {
   let dragging = false;
   let startPos = 0;
@@ -702,24 +642,6 @@ const sampleSwitchEl = document.getElementById('sample-switches');
 createHardwareSwitch(sampleSwitchEl, 'sensors', 'SENSOR FOV', (on) => { sensorGroup.visible = on; });
 createHardwareSwitch(sampleSwitchEl, 'nav2', 'NAV2 FOOTPRINT', (on) => { nav2Group.visible = on; });
 
-explodeFaderApi = initFader(document.getElementById('fader-explode'), (val) => {
-  document.getElementById('explode-val').textContent = `${val}%`;
-  if (sceneMode !== 'sample') return;
-  const t = val / 100;
-  for (const e of sceneObjects.values()) {
-    const [ex, ey, ez] = e.explodeOffset;
-    e.object3D.position.set(e.basePos.x + ex * t, e.basePos.y + ey * t, e.basePos.z + ez * t);
-  }
-  updateSceneBoundsAndBox();
-  requestRender();
-});
-
-speedFaderApi = initFader(document.getElementById('fader-speed'), (val) => {
-  wheelSpeedKmh = val / 10;
-  document.getElementById('speed-val').textContent = `${wheelSpeedKmh.toFixed(1)} KM/H`;
-  updateAnimLoop();
-});
-
 document.querySelectorAll('[data-layout]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const mode = btn.dataset.layout;
@@ -746,6 +668,7 @@ for (const item of MESH_DOWNLOADS) {
   a.href = item.href;
   a.download = item.label;
   a.textContent = item.label;
+  a.title = item.label;
   meshLinksEl.appendChild(a);
 }
 
@@ -770,6 +693,7 @@ document.getElementById('btn-reset-sample').addEventListener('click', loadSample
 document.getElementById('btn-clear').addEventListener('click', () => {
   clearScene();
   sceneMode = 'custom';
+  transformBlockEl.classList.remove('hidden');
   sampleControlsEl.classList.add('hidden');
   requestRender();
 });
