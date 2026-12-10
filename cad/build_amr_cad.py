@@ -196,9 +196,9 @@ def build_chassis_frame():
     # Front nose bracket for OAK-D Lite
     parts.append(box_at(12.0, 102.0, 24.0, 406.0, 0.0, 305.0, ch=1.5))
 
-    # Rigid LiDAR arch bolted on top of Quick-Dock Pod (Z = 446..590 mm)
+    # Rigid LiDAR arch bolted on top of Quick-Dock Pod (Z = 446..635 mm)
     arch_z0 = 446.0
-    arch_top_z = 578.0
+    arch_top_z = 623.0
     arch_x = 220.0
     for sy in (-1, 1):
         parts.append(box_at(28.0, 38.0, 8.0, arch_x, sy * 110.0, arch_z0 + 4.0, ch=1.0))
