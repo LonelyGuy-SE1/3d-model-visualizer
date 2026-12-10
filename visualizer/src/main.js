@@ -4,7 +4,6 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { SAMPLE_PARTS, MESH_DOWNLOADS } from './specs.js';
 import { initCodeDock, parseSimpleUrdf } from './codePanel.js';
 
-// ROS/CAD world convention: +X forward, +Y left, +Z up
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 const container = document.getElementById('canvas-container');
@@ -26,9 +25,8 @@ const camera = new THREE.PerspectiveCamera(
   150
 );
 camera.up.set(0, 0, 1);
-camera.position.set(1.35, -1.25, 0.92);
+camera.position.set(1.45, -1.35, 1.0);
 
-// Lightweight renderer: no heavy shadow-map pass, capped pixel ratio, on-demand frames
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(container.clientWidth, container.clientHeight);
@@ -37,11 +35,10 @@ container.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.1;
-controls.target.set(0, 0, 0.25);
+controls.target.set(0, 0, 0.35);
 controls.minDistance = 0.05;
 controls.maxDistance = 40.0;
 
-// Clean 3-point CAD studio lighting (fast, crisp shading)
 scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x181b20, 1.15));
 const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
 keyLight.position.set(2.5, -2.2, 3.6);
@@ -50,7 +47,6 @@ const rimLight = new THREE.DirectionalLight(0xff9b54, 0.45);
 rimLight.position.set(-2.5, 2.2, 1.6);
 scene.add(rimLight);
 
-// Ground grid
 const grid = new THREE.GridHelper(8, 32, 0x333945, 0x1a1e26);
 grid.rotation.x = Math.PI / 2;
 scene.add(grid);
@@ -86,6 +82,15 @@ const switchState = {
   sensors: true,
   nav2: true,
 };
+
+function resizeViewport() {
+  const w = container.clientWidth;
+  const h = Math.max(container.clientHeight, 1);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  requestRender();
+}
 
 function requestRender() {
   if (renderQueued) return;
@@ -142,13 +147,10 @@ function countTriangles(obj) {
 
 function collectMeshes(obj) {
   const list = [];
-  obj.traverse((c) => {
-    if (c.isMesh) list.push(c);
-  });
+  obj.traverse((c) => { if (c.isMesh) list.push(c); });
   return list;
 }
 
-// Custom LED Hardware Switch builder
 function createHardwareSwitch(containerEl, key, label, onChange) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -165,7 +167,6 @@ function createHardwareSwitch(containerEl, key, label, onChange) {
   containerEl.appendChild(btn);
 }
 
-// Custom Precision Fader builder
 function initFader(faderEl, onValue) {
   const min = Number(faderEl.dataset.min || 0);
   const max = Number(faderEl.dataset.max || 100);
@@ -193,9 +194,7 @@ function initFader(faderEl, onValue) {
     faderEl.setPointerCapture(e.pointerId);
     updateFromEvent(e);
   });
-  faderEl.addEventListener('pointermove', (e) => {
-    if (dragging) updateFromEvent(e);
-  });
+  faderEl.addEventListener('pointermove', (e) => { if (dragging) updateFromEvent(e); });
   faderEl.addEventListener('pointerup', () => { dragging = false; });
 
   return { setVal };
@@ -206,19 +205,19 @@ function buildSampleOverlays() {
   nav2Group.clear();
   tfGroup.clear();
 
-  // LiDAR 360° disc
+  // LiDAR 360° disc at Z = 0.735 m
   const disc = new THREE.Mesh(
     new THREE.RingGeometry(0.12, 1.7, 64),
     new THREE.MeshBasicMaterial({ color: 0xff6b1a, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
   );
-  disc.position.set(0.22, 0, 0.575);
+  disc.position.set(0.22, 0, 0.735);
   sensorGroup.add(disc);
 
-  // OAK-D frustum wireframe
+  // Depth camera frustum at (0.424, 0, 0.305)
   const oakdPivot = new THREE.Group();
-  oakdPivot.position.set(0.375, 0, 0.35);
+  oakdPivot.position.set(0.424, 0, 0.305);
   oakdPivot.rotation.y = (10 * Math.PI) / 180;
-  const r = 1.15;
+  const r = 1.1;
   const hw = r * Math.tan((34.5 * Math.PI) / 180);
   const hh = r * Math.tan((27 * Math.PI) / 180);
   const pts = [
@@ -238,11 +237,11 @@ function buildSampleOverlays() {
 
   // Nav2 footprint & inflation
   const fpGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(0.42, 0.32, 0.004),
-    new THREE.Vector3(0.42, -0.32, 0.004),
-    new THREE.Vector3(-0.42, -0.32, 0.004),
-    new THREE.Vector3(-0.42, 0.32, 0.004),
-    new THREE.Vector3(0.42, 0.32, 0.004),
+    new THREE.Vector3(0.43, 0.32, 0.004),
+    new THREE.Vector3(0.43, -0.32, 0.004),
+    new THREE.Vector3(-0.43, -0.32, 0.004),
+    new THREE.Vector3(-0.43, 0.32, 0.004),
+    new THREE.Vector3(0.43, 0.32, 0.004),
   ]);
   nav2Group.add(new THREE.Line(fpGeo, new THREE.LineBasicMaterial({ color: 0xa3e635 })));
   nav2Group.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0.006), 0.52, 0xa3e635, 0.1, 0.06));
@@ -256,10 +255,10 @@ function buildSampleOverlays() {
   for (const [x, y, z] of [
     [0, 0, 0.005],
     [0, 0, 0.125],
-    [0, 0.278, 0.125],
-    [0, -0.278, 0.125],
-    [0.22, 0, 0.575],
-    [0.375, 0, 0.35],
+    [0, 0.282, 0.125],
+    [0, -0.282, 0.125],
+    [0.22, 0, 0.735],
+    [0.424, 0, 0.305],
     [0, 0, 0.21],
   ]) {
     const ax = new THREE.AxesHelper(0.14);
@@ -388,12 +387,13 @@ function selectObject(id) {
   inspectorEl.innerHTML = `
     <div class="insp-tag">${entry.badge}</div>
     <h3>${entry.name}</h3>
-    <p class="insp-desc">${entry.description}</p>
     <div class="metric-grid">
       <div class="metric-cell"><span>DIM X</span><strong class="mono">${formatDim(size.x)}</strong></div>
       <div class="metric-cell"><span>DIM Y</span><strong class="mono">${formatDim(size.y)}</strong></div>
       <div class="metric-cell"><span>DIM Z</span><strong class="mono">${formatDim(size.z)}</strong></div>
       <div class="metric-cell"><span>TRIS</span><strong class="mono">${tris.toLocaleString()}</strong></div>
+      ${entry.mass ? `<div class="metric-cell"><span>MASS</span><strong class="mono">${entry.mass}</strong></div>` : ''}
+      ${entry.link ? `<div class="metric-cell"><span>LINK</span><strong class="mono">${entry.link}</strong></div>` : ''}
     </div>
   `;
 
@@ -410,11 +410,8 @@ function resetInspectorOverview() {
   for (const e of sceneObjects.values()) tris += countTriangles(e.object3D);
 
   inspectorEl.innerHTML = `
-    <div class="insp-tag">${sceneMode === 'sample' ? 'AMR ASSEMBLY' : 'MODEL SCENE'}</div>
-    <h3>${sceneMode === 'sample' ? '6-Wheel Differential AMR' : 'Loaded Geometry'}</h3>
-    <p class="insp-desc">
-      Click any mesh to inspect dimensions &amp; jump to its URDF definition, or drop .stl / .obj / .glb / .gltf / .urdf files into the viewport.
-    </p>
+    <div class="insp-tag">${sceneMode === 'sample' ? 'AMR' : 'MESH'}</div>
+    <h3>${sceneMode === 'sample' ? '6-Wheel AMR' : 'Scene Geometry'}</h3>
     <div class="metric-grid">
       <div class="metric-cell"><span>DIM X</span><strong class="mono">${box ? formatDim(size.x) : '—'}</strong></div>
       <div class="metric-cell"><span>DIM Y</span><strong class="mono">${box ? formatDim(size.y) : '—'}</strong></div>
@@ -459,7 +456,7 @@ function applyCustomTransform({ centerAndGround = false } = {}) {
     }
   }
 
-  document.getElementById('hud-frame').textContent = `${up === 'y' ? 'Y→Z UP' : 'Z-UP'} // SCALE ${scale}×`;
+  document.getElementById('hud-frame').textContent = `${up === 'y' ? 'Y→Z' : 'Z-UP'} // ${scale}×`;
   const box = updateSceneBoundsAndBox();
   if (selectedId) selectObject(selectedId);
   else resetInspectorOverview();
@@ -482,9 +479,9 @@ function renderUrdfString(xmlText, filename = 'sandbox.urdf') {
     sceneObjects.set(id, {
       id,
       name: it.name,
-      badge: 'URDF LINK',
-      description: `Parsed from ${filename}.`,
+      badge: filename,
       link: it.name,
+      mass: null,
       object3D: it.mesh,
       basePos: it.mesh.position.clone(),
       explodeOffset: [0, 0, 0],
@@ -508,11 +505,11 @@ async function loadSampleModel() {
   document.getElementById('up-select').value = 'z';
   if (explodeFaderApi) explodeFaderApi.setVal(0);
   if (speedFaderApi) speedFaderApi.setVal(0);
-  document.getElementById('hud-frame').textContent = 'Z-UP // IDLE (ON-DEMAND)';
+  document.getElementById('hud-frame').textContent = 'Z-UP // IDLE';
   loadingEl.classList.remove('hidden');
 
   try {
-    await Promise.all(
+    const loaded = await Promise.all(
       SAMPLE_PARTS.map(
         (spec) =>
           new Promise((resolve, reject) => {
@@ -528,21 +525,7 @@ async function loadSampleModel() {
                 mesh.position.set(...spec.position);
                 mesh.rotation.set(...spec.rotation);
                 mesh.userData.partId = spec.id;
-                modelRoot.add(mesh);
-
-                sceneObjects.set(spec.id, {
-                  id: spec.id,
-                  name: spec.name,
-                  badge: spec.badge,
-                  description: spec.description,
-                  link: spec.link,
-                  object3D: mesh,
-                  basePos: new THREE.Vector3(...spec.position),
-                  explodeOffset: spec.explodeOffset,
-                  swatch: spec.swatch,
-                  meshes: [mesh],
-                });
-                resolve();
+                resolve({ spec, mesh });
               },
               undefined,
               reject
@@ -550,6 +533,23 @@ async function loadSampleModel() {
           })
       )
     );
+
+    // Insert in deterministic SAMPLE_PARTS order
+    for (const { spec, mesh } of loaded) {
+      modelRoot.add(mesh);
+      sceneObjects.set(spec.id, {
+        id: spec.id,
+        name: spec.name,
+        badge: spec.badge,
+        link: spec.link,
+        mass: spec.mass,
+        object3D: mesh,
+        basePos: new THREE.Vector3(...spec.position),
+        explodeOffset: spec.explodeOffset,
+        swatch: spec.swatch,
+        meshes: [mesh],
+      });
+    }
 
     buildSampleOverlays();
     sensorGroup.visible = switchState.sensors;
@@ -571,7 +571,6 @@ async function loadUserFiles(fileList) {
   const files = Array.from(fileList).filter((f) => /\.(stl|obj|gltf|glb|urdf)$/i.test(f.name));
   if (files.length === 0) return;
 
-  // Handle single URDF upload directly via URDF viewer + editor
   if (files.length === 1 && /\.urdf$/i.test(files[0].name)) {
     const txt = await files[0].text();
     if (codeDockApi) codeDockApi.setCustomUrdf(txt, files[0].name);
@@ -609,9 +608,7 @@ async function loadUserFiles(fileList) {
         const { OBJLoader } = await import('three/examples/jsm/loaders/OBJLoader.js');
         obj3d = new OBJLoader().parse(await file.text());
         obj3d.traverse((c) => {
-          if (c.isMesh) {
-            c.material = new THREE.MeshLambertMaterial({ color: hex, wireframe: switchState.wireframe });
-          }
+          if (c.isMesh) c.material = new THREE.MeshLambertMaterial({ color: hex, wireframe: switchState.wireframe });
         });
       } else {
         const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
@@ -624,16 +621,14 @@ async function loadUserFiles(fileList) {
         });
       }
 
-      obj3d.traverse((c) => {
-        if (c.isMesh) c.userData.partId = id;
-      });
+      obj3d.traverse((c) => { if (c.isMesh) c.userData.partId = id; });
       modelRoot.add(obj3d);
       sceneObjects.set(id, {
         id,
         name: file.name,
         badge: ext.toUpperCase(),
-        description: `Imported ${ext.toUpperCase()} geometry (${(file.size / 1024).toFixed(1)} KB).`,
-        link: 'custom',
+        link: null,
+        mass: null,
         object3D: obj3d,
         basePos: obj3d.position.clone(),
         explodeOffset: [0, 0, 0],
@@ -651,16 +646,47 @@ async function loadUserFiles(fileList) {
   }
 }
 
-// Init Code Dock
+// Drag-resize splitters for all panels
+function bindPanelResizer(handleEl, targetEl, axis, { min, max, invert = false }) {
+  let dragging = false;
+  let startPos = 0;
+  let startSize = 0;
+
+  handleEl.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    startPos = axis === 'x' ? e.clientX : e.clientY;
+    startSize = axis === 'x' ? targetEl.getBoundingClientRect().width : targetEl.getBoundingClientRect().height;
+    handleEl.classList.add('active');
+    handleEl.setPointerCapture(e.pointerId);
+  });
+
+  handleEl.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const delta = (axis === 'x' ? e.clientX : e.clientY) - startPos;
+    const next = Math.max(min, Math.min(max, startSize + (invert ? -delta : delta)));
+    if (axis === 'x') targetEl.style.width = `${next}px`;
+    else targetEl.style.height = `${next}px`;
+    resizeViewport();
+  });
+
+  handleEl.addEventListener('pointerup', () => {
+    dragging = false;
+    handleEl.classList.remove('active');
+  });
+}
+
+bindPanelResizer(document.getElementById('resizer-left'), document.getElementById('rack-left'), 'x', { min: 160, max: 460 });
+bindPanelResizer(document.getElementById('resizer-right'), document.getElementById('rack-right'), 'x', { min: 180, max: 480, invert: true });
+bindPanelResizer(document.getElementById('resizer-code'), document.getElementById('code-dock'), 'y', { min: 110, max: 620, invert: true });
+
 codeDockApi = initCodeDock({ onRenderUrdf: renderUrdfString });
 
-// Build Custom Switches & Faders
 const displaySwitchEl = document.getElementById('display-switches');
 createHardwareSwitch(displaySwitchEl, 'wireframe', 'WIREFRAME', (on) => {
   for (const e of sceneObjects.values()) for (const m of e.meshes) if (m.material) m.material.wireframe = on;
 });
 createHardwareSwitch(displaySwitchEl, 'grid', 'METRIC GRID', (on) => { grid.visible = on; });
-createHardwareSwitch(displaySwitchEl, 'dims', 'BOUNDING ENVELOPE', (on) => { dimsGroup.visible = on; });
+createHardwareSwitch(displaySwitchEl, 'dims', 'BOUNDING BOX', (on) => { dimsGroup.visible = on; });
 createHardwareSwitch(displaySwitchEl, 'tf', 'URDF TF AXES', (on) => {
   tfGroup.visible = on;
   originAxes.visible = on || sceneMode === 'sample';
@@ -694,7 +720,6 @@ speedFaderApi = initFader(document.getElementById('fader-speed'), (val) => {
   updateAnimLoop();
 });
 
-// Layout switcher (3D | SPLIT | CODE)
 document.querySelectorAll('[data-layout]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const mode = btn.dataset.layout;
@@ -702,18 +727,10 @@ document.querySelectorAll('[data-layout]').forEach((btn) => {
     workspaceEl.classList.add(`layout-${mode}`);
     document.querySelectorAll('[data-layout]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
-    setTimeout(() => {
-      const w = container.clientWidth;
-      const h = Math.max(container.clientHeight, 1);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      requestRender();
-    }, 10);
+    setTimeout(resizeViewport, 10);
   });
 });
 
-// Camera presets
 document.querySelectorAll('[data-cam]').forEach((btn) => {
   btn.addEventListener('click', () => {
     fitCameraToBox(updateSceneBoundsAndBox(), btn.dataset.cam);
@@ -723,7 +740,6 @@ document.querySelectorAll('[data-cam]').forEach((btn) => {
 });
 document.getElementById('btn-fit').addEventListener('click', () => fitCameraToBox(updateSceneBoundsAndBox(), 'iso'));
 
-// Exports
 const meshLinksEl = document.getElementById('mesh-links');
 for (const item of MESH_DOWNLOADS) {
   const a = document.createElement('a');
@@ -733,7 +749,6 @@ for (const item of MESH_DOWNLOADS) {
   meshLinksEl.appendChild(a);
 }
 
-// Upload & Drag/Drop
 const fileInput = document.getElementById('file-input');
 document.getElementById('btn-upload').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', (e) => {
@@ -741,10 +756,7 @@ fileInput.addEventListener('change', (e) => {
   fileInput.value = '';
 });
 
-viewportWrap.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  dropEl.classList.remove('hidden');
-});
+viewportWrap.addEventListener('dragover', (e) => { e.preventDefault(); dropEl.classList.remove('hidden'); });
 viewportWrap.addEventListener('dragleave', (e) => {
   if (e.target === viewportWrap || !viewportWrap.contains(e.relatedTarget)) dropEl.classList.add('hidden');
 });
@@ -769,7 +781,6 @@ document.getElementById('btn-center').addEventListener('click', () => {
   else fitCameraToBox(updateSceneBoundsAndBox(), 'iso');
 });
 
-// Raycasting selection
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
@@ -785,13 +796,5 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (hits.length > 0 && hits[0].object.userData.partId) selectObject(hits[0].object.userData.partId);
 });
 
-window.addEventListener('resize', () => {
-  const w = container.clientWidth;
-  const h = Math.max(container.clientHeight, 1);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
-  requestRender();
-});
-
+window.addEventListener('resize', resizeViewport);
 loadSampleModel();

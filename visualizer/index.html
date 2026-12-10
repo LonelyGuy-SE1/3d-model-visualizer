@@ -3,22 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AXIS // 3D CAD &amp; URDF Workbench</title>
+    <title>3D Visualizer</title>
+    <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <div id="app">
-      <!-- Industrial Header Strip -->
+      <!-- Header Strip -->
       <header class="topbar">
         <div class="brand">
-          <svg class="brand-glyph" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
-            <rect x="1.5" y="1.5" width="29" height="29" fill="none" stroke="#ff6b1a" stroke-width="1.5" />
-            <path d="M8 22 L16 8 L24 22 Z" fill="none" stroke="#e8eaed" stroke-width="1.5" />
-            <circle cx="16" cy="17" r="2.2" fill="#a3e635" />
-            <path d="M1.5 16 H6 M26 16 H30.5 M16 1.5 V6 M16 26 V30.5" stroke="#4b5563" stroke-width="1" />
-          </svg>
+          <img class="brand-icon" src="./favicon.png" alt="Logo" width="24" height="24" />
           <div>
-            <div class="brand-title">AXIS // 3D WORKBENCH</div>
+            <div class="brand-title">3D VISUALIZER</div>
             <div class="brand-sub">STL · OBJ · GLTF · URDF · XACRO</div>
           </div>
         </div>
@@ -47,10 +43,10 @@
         </div>
       </header>
 
-      <!-- Main Workbench Grid -->
+      <!-- Resizable Multi-Pane Workspace -->
       <main id="workspace" class="workspace layout-split">
-        <!-- Left Rack: Scene Tree, Transform & Custom Hardware Controls -->
-        <aside class="rack rack-left">
+        <!-- Left Rack -->
+        <aside id="rack-left" class="rack rack-left">
           <section class="rack-block">
             <div class="block-head">
               <span>01 // SCENE TREE</span>
@@ -60,7 +56,7 @@
           </section>
 
           <section class="rack-block">
-            <div class="block-head"><span>02 // IMPORT TRANSFORM</span></div>
+            <div class="block-head"><span>02 // TRANSFORM</span></div>
             <div class="field-row">
               <label for="unit-select">UNITS</label>
               <select id="unit-select" class="hw-select">
@@ -73,8 +69,8 @@
             <div class="field-row">
               <label for="up-select">AXIS</label>
               <select id="up-select" class="hw-select">
-                <option value="z" selected>Z-UP (CAD/ROS)</option>
-                <option value="y">Y-UP (GLTF/BLENDER)</option>
+                <option value="z" selected>Z-UP</option>
+                <option value="y">Y-UP</option>
               </select>
             </div>
             <div class="btn-pair">
@@ -84,7 +80,7 @@
           </section>
 
           <section class="rack-block">
-            <div class="block-head"><span>03 // TELEMETRY OVERLAYS</span></div>
+            <div class="block-head"><span>03 // OVERLAYS</span></div>
             <div id="display-switches" class="switch-stack"></div>
 
             <div id="sample-controls" class="sample-controls">
@@ -117,12 +113,13 @@
           </section>
         </aside>
 
-        <!-- Center Stage: 3D Viewport + Integrated Code Visualizer/Editor -->
+        <div id="resizer-left" class="resizer resizer-v" title="Drag to resize left panel"></div>
+
+        <!-- Center Stage -->
         <section class="stage">
           <div id="viewport-wrap" class="viewport-wrap">
             <div id="canvas-container"></div>
 
-            <!-- Corner Reticle Markers -->
             <div class="reticle tl"></div>
             <div class="reticle tr"></div>
             <div class="reticle bl"></div>
@@ -134,22 +131,24 @@
 
             <div id="loading-overlay" class="loading-overlay">
               <div class="loader-bar"><span></span></div>
-              <div class="mono">INITIALIZING GEOMETRY...</div>
+              <div class="mono">LOADING MESHES...</div>
             </div>
 
             <div class="hud-strip bottom-left mono">
               <span>[LMB] ORBIT</span>
               <span>[RMB] PAN</span>
               <span>[WHEEL] ZOOM</span>
-              <span>[DROP] LOAD MESH/URDF</span>
+              <span>[DROP] LOAD FILE</span>
             </div>
 
             <div class="hud-strip bottom-right mono">
-              <span id="hud-frame">Z-UP // IDLE (ON-DEMAND)</span>
+              <span id="hud-frame">Z-UP // IDLE</span>
             </div>
           </div>
 
-          <!-- Code Visualizer & Live URDF Editor Dock -->
+          <div id="resizer-code" class="resizer resizer-h" title="Drag to resize code panel"></div>
+
+          <!-- Code Dock -->
           <div id="code-dock" class="code-dock">
             <div class="code-bar">
               <div class="code-tabs" role="tablist">
@@ -159,10 +158,10 @@
                 <button class="code-tab" data-file="sandbox">sandbox.urdf</button>
               </div>
               <div class="code-actions">
-                <button id="btn-render-urdf" class="hw-btn small accent hidden">RENDER URDF</button>
-                <button id="btn-edit-code" class="hw-btn small">EDIT</button>
-                <button id="btn-copy-code" class="hw-btn small">COPY</button>
-                <button id="btn-dl-code" class="hw-btn small">SAVE</button>
+                <button id="btn-render-urdf" class="hw-btn small accent nowrap hidden">RENDER URDF</button>
+                <button id="btn-edit-code" class="hw-btn small nowrap">EDIT</button>
+                <button id="btn-copy-code" class="hw-btn small nowrap">COPY</button>
+                <button id="btn-dl-code" class="hw-btn small nowrap">SAVE</button>
               </div>
             </div>
             <div class="code-body">
@@ -173,25 +172,27 @@
           </div>
         </section>
 
-        <!-- Right Rack: Telemetry Inspector & Downloads -->
-        <aside class="rack rack-right">
+        <div id="resizer-right" class="resizer resizer-v" title="Drag to resize right panel"></div>
+
+        <!-- Right Rack -->
+        <aside id="rack-right" class="rack rack-right">
           <section class="rack-block">
             <div class="block-head"><span>04 // INSPECTOR</span></div>
             <div id="inspector-card" class="inspector-card"></div>
           </section>
 
           <section class="rack-block">
-            <div class="block-head"><span>05 // SCENE ENVELOPE</span></div>
+            <div class="block-head"><span>05 // SCENE BOUNDS</span></div>
             <div class="metric-grid">
               <div class="metric-cell"><span>SPAN X</span><strong id="scene-x" class="mono">—</strong></div>
               <div class="metric-cell"><span>SPAN Y</span><strong id="scene-y" class="mono">—</strong></div>
               <div class="metric-cell"><span>SPAN Z</span><strong id="scene-z" class="mono">—</strong></div>
-              <div class="metric-cell"><span>TRIANGLES</span><strong id="scene-tris" class="mono">—</strong></div>
+              <div class="metric-cell"><span>TRIS</span><strong id="scene-tris" class="mono">—</strong></div>
             </div>
           </section>
 
           <section class="rack-block">
-            <div class="block-head"><span>06 // CAD &amp; MESH EXPORTS</span></div>
+            <div class="block-head"><span>06 // EXPORTS</span></div>
             <div id="mesh-links" class="export-list"></div>
           </section>
         </aside>

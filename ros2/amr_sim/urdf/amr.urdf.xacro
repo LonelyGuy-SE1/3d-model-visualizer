@@ -141,10 +141,10 @@
     </joint>
   </xacro:macro>
 
-  <xacro:drive_wheel prefix="left" y_offset="0.278"/>
-  <xacro:drive_wheel prefix="right" y_offset="-0.278"/>
+  <xacro:drive_wheel prefix="left" y_offset="0.282"/>
+  <xacro:drive_wheel prefix="right" y_offset="-0.282"/>
 
-  <!-- 360 deg 4D LiDAR L2 (Z = 0.575 m from floor) -->
+  <!-- 360 deg 4D LiDAR L2 (Z = 0.735 m from floor) -->
   <link name="lidar_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -168,10 +168,10 @@
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/>
     <child link="lidar_link"/>
-    <origin xyz="0.220 0.0 0.450" rpy="0 0 0"/>
+    <origin xyz="0.220 0.0 0.610" rpy="0 0 0"/>
   </joint>
 
-  <!-- OAK-D Lite RGB-D Camera (Z = 0.350 m from floor, 10 deg downward pitch) -->
+  <!-- OAK-D Lite RGB-D Camera (Z = 0.305 m from floor, 10 deg downward pitch) -->
   <link name="camera_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -195,7 +195,7 @@
   <joint name="camera_joint" type="fixed">
     <parent link="base_link"/>
     <child link="camera_link"/>
-    <origin xyz="0.375 0.0 0.225" rpy="0 0.1745 0"/>
+    <origin xyz="0.424 0.0 0.180" rpy="0 0.1745 0"/>
   </joint>
 
   <link name="camera_optical_frame"/>
@@ -230,7 +230,7 @@
   <joint name="gps_joint" type="fixed">
     <parent link="base_link"/>
     <child link="gps_link"/>
-    <origin xyz="0.120 -0.145 0.303" rpy="0 0 0"/>
+    <origin xyz="0.150 -0.145 0.344" rpy="0 0 0"/>
   </joint>
 
   <!-- Gazebo Harmonic physics, friction, & sensors -->
