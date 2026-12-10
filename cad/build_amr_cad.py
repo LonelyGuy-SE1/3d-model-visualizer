@@ -335,7 +335,7 @@ def render_preview(meshes_with_colors, out_path: Path):
             pane.set_facecolor((0.07, 0.08, 0.10, 0.45))
             pane.set_edgecolor((0.18, 0.21, 0.25, 0.5))
 
-    fig.suptitle("6-Wheel Differential AMR — Detailed CAD Assembly", color="#e8eaed", fontsize=13, fontweight="bold", y=0.98)
+    fig.suptitle("6-Wheel Differential AMR - Detailed CAD Assembly", color="#e8eaed", fontsize=13, fontweight="bold", y=0.98)
     plt.tight_layout(rect=[0, 0, 1, 0.95])
     fig.savefig(str(out_path), facecolor=fig.get_facecolor())
     plt.close(fig)

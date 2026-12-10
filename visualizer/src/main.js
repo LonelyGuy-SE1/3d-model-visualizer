@@ -117,7 +117,7 @@ function updateAnimLoop() {
 controls.addEventListener('change', requestRender);
 
 function formatDim(meters) {
-  if (!Number.isFinite(meters)) return '—';
+  if (!Number.isFinite(meters)) return '-';
   return meters < 1.0 ? `${(meters * 1000).toFixed(1)} mm` : `${meters.toFixed(3)} m`;
 }
 
@@ -234,12 +234,12 @@ function updateSceneBoundsAndBox() {
     }
   }
   document.getElementById('obj-badge').textContent = String(sceneObjects.size).padStart(2, '0');
-  document.getElementById('scene-tris').textContent = count ? totalTris.toLocaleString() : '—';
+  document.getElementById('scene-tris').textContent = count ? totalTris.toLocaleString() : '-';
 
   if (count === 0 || box.isEmpty()) {
-    document.getElementById('scene-x').textContent = '—';
-    document.getElementById('scene-y').textContent = '—';
-    document.getElementById('scene-z').textContent = '—';
+    document.getElementById('scene-x').textContent = '-';
+    document.getElementById('scene-y').textContent = '-';
+    document.getElementById('scene-z').textContent = '-';
     return null;
   }
 
@@ -366,10 +366,10 @@ function resetInspectorOverview() {
     <div class="insp-tag">${sceneMode === 'sample' ? 'AMR' : 'MESH'}</div>
     <h3>${sceneMode === 'sample' ? '6-Wheel AMR' : 'Scene Geometry'}</h3>
     <div class="metric-grid">
-      <div class="metric-cell"><span>DIM X</span><strong class="mono">${box ? formatDim(size.x) : '—'}</strong></div>
-      <div class="metric-cell"><span>DIM Y</span><strong class="mono">${box ? formatDim(size.y) : '—'}</strong></div>
-      <div class="metric-cell"><span>DIM Z</span><strong class="mono">${box ? formatDim(size.z) : '—'}</strong></div>
-      <div class="metric-cell"><span>TRIS</span><strong class="mono">${tris ? tris.toLocaleString() : '—'}</strong></div>
+      <div class="metric-cell"><span>DIM X</span><strong class="mono">${box ? formatDim(size.x) : '-'}</strong></div>
+      <div class="metric-cell"><span>DIM Y</span><strong class="mono">${box ? formatDim(size.y) : '-'}</strong></div>
+      <div class="metric-cell"><span>DIM Z</span><strong class="mono">${box ? formatDim(size.z) : '-'}</strong></div>
+      <div class="metric-cell"><span>TRIS</span><strong class="mono">${tris ? tris.toLocaleString() : '-'}</strong></div>
     </div>
   `;
   requestRender();

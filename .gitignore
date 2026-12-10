@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 *.pptx
+amr-sim/
 visualizer/node_modules/
 visualizer/dist/
 .DS_Store
