@@ -3,181 +3,196 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>3D Model Visualizer</title>
+    <title>AXIS // 3D CAD &amp; URDF Workbench</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <div id="app">
-      <!-- Top Command Bar -->
+      <!-- Industrial Header Strip -->
       <header class="topbar">
         <div class="brand">
-          <span class="brand-dot"></span>
+          <svg class="brand-glyph" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="29" height="29" fill="none" stroke="#ff6b1a" stroke-width="1.5" />
+            <path d="M8 22 L16 8 L24 22 Z" fill="none" stroke="#e8eaed" stroke-width="1.5" />
+            <circle cx="16" cy="17" r="2.2" fill="#a3e635" />
+            <path d="M1.5 16 H6 M26 16 H30.5 M16 1.5 V6 M16 26 V30.5" stroke="#4b5563" stroke-width="1" />
+          </svg>
           <div>
-            <div class="brand-title">3D Model Visualizer</div>
-            <div id="brand-sub" class="brand-sub">STL • OBJ • glTF / GLB • CAD &amp; Mesh Inspector</div>
+            <div class="brand-title">AXIS // 3D WORKBENCH</div>
+            <div class="brand-sub">STL · OBJ · GLTF · URDF · XACRO</div>
           </div>
         </div>
 
-        <div class="cam-presets" role="group" aria-label="Camera Presets">
-          <button class="pill active" data-cam="iso">Iso</button>
-          <button class="pill" data-cam="front">Front</button>
-          <button class="pill" data-cam="side">Side</button>
-          <button class="pill" data-cam="top">Top</button>
-          <button class="pill" data-cam="rear">Rear</button>
-          <button class="pill" id="btn-fit">Fit</button>
+        <div class="toolbar-center">
+          <div class="key-matrix" role="group" aria-label="Workspace Layout">
+            <button class="key-btn" data-layout="3d">3D</button>
+            <button class="key-btn active" data-layout="split">SPLIT</button>
+            <button class="key-btn" data-layout="code">CODE</button>
+          </div>
+
+          <div class="key-matrix" role="group" aria-label="Camera Presets">
+            <button class="key-btn active" data-cam="iso">ISO</button>
+            <button class="key-btn" data-cam="front">+X</button>
+            <button class="key-btn" data-cam="side">+Y</button>
+            <button class="key-btn" data-cam="top">+Z</button>
+            <button class="key-btn" data-cam="rear">-X</button>
+            <button class="key-btn" id="btn-fit">FIT</button>
+          </div>
         </div>
 
         <div class="topbar-actions">
-          <input id="file-input" type="file" accept=".stl,.obj,.gltf,.glb" multiple hidden />
-          <button id="btn-upload" class="btn-primary">Open 3D File(s)</button>
-          <button id="btn-reset-sample" class="btn-ghost" title="Reload included sample assembly">Sample Model</button>
+          <input id="file-input" type="file" accept=".stl,.obj,.gltf,.glb,.urdf" multiple hidden />
+          <button id="btn-upload" class="hw-btn accent">LOAD MODEL</button>
+          <button id="btn-reset-sample" class="hw-btn">AMR SAMPLE</button>
         </div>
       </header>
 
-      <!-- Main 3-Pane Workspace -->
-      <main class="workspace">
-        <!-- Left Sidebar -->
-        <aside class="panel panel-left">
-          <section class="panel-section">
-            <h2>Scene Objects</h2>
-            <div id="part-toggles" class="toggle-list"></div>
+      <!-- Main Workbench Grid -->
+      <main id="workspace" class="workspace layout-split">
+        <!-- Left Rack: Scene Tree, Transform & Custom Hardware Controls -->
+        <aside class="rack rack-left">
+          <section class="rack-block">
+            <div class="block-head">
+              <span>01 // SCENE TREE</span>
+              <span id="obj-badge" class="mono dim">07</span>
+            </div>
+            <div id="part-toggles" class="tree-list"></div>
           </section>
 
-          <section class="panel-section">
-            <h2>Import &amp; Transform</h2>
-            <label class="select-row">
-              <span>Source Units</span>
-              <select id="unit-select">
-                <option value="1" selected>Meters (1.0×)</option>
-                <option value="0.001">Millimeters (0.001×)</option>
-                <option value="0.01">Centimeters (0.01×)</option>
-                <option value="0.0254">Inches (0.0254×)</option>
+          <section class="rack-block">
+            <div class="block-head"><span>02 // IMPORT TRANSFORM</span></div>
+            <div class="field-row">
+              <label for="unit-select">UNITS</label>
+              <select id="unit-select" class="hw-select">
+                <option value="1" selected>M (1.0×)</option>
+                <option value="0.001">MM (0.001×)</option>
+                <option value="0.01">CM (0.01×)</option>
+                <option value="0.0254">IN (0.0254×)</option>
               </select>
-            </label>
-
-            <label class="select-row">
-              <span>Up Axis</span>
-              <select id="up-select">
-                <option value="z" selected>Z-Up (CAD / ROS)</option>
-                <option value="y">Y-Up (glTF / Blender)</option>
+            </div>
+            <div class="field-row">
+              <label for="up-select">AXIS</label>
+              <select id="up-select" class="hw-select">
+                <option value="z" selected>Z-UP (CAD/ROS)</option>
+                <option value="y">Y-UP (GLTF/BLENDER)</option>
               </select>
-            </label>
-
-            <div class="btn-row">
-              <button id="btn-center" class="btn-ghost small">Center &amp; Ground</button>
-              <button id="btn-clear" class="btn-ghost small">Clear Scene</button>
+            </div>
+            <div class="btn-pair">
+              <button id="btn-center" class="hw-btn small">ZERO GROUND</button>
+              <button id="btn-clear" class="hw-btn small">PURGE</button>
             </div>
           </section>
 
-          <section class="panel-section">
-            <h2>Display Controls</h2>
-            <label class="check-row">
-              <input id="chk-wireframe" type="checkbox" />
-              <span>Wireframe</span>
-            </label>
-            <label class="check-row">
-              <input id="chk-grid" type="checkbox" checked />
-              <span>Metric Grid</span>
-            </label>
-            <label class="check-row">
-              <input id="chk-dims" type="checkbox" />
-              <span>Bounding Box Envelope</span>
-            </label>
-            <label class="check-row">
-              <input id="chk-tf" type="checkbox" />
-              <span>Coordinate Frames (X/Y/Z)</span>
-            </label>
-            <label class="check-row">
-              <input id="chk-spin" type="checkbox" />
-              <span>Auto-Orbit</span>
-            </label>
+          <section class="rack-block">
+            <div class="block-head"><span>03 // TELEMETRY OVERLAYS</span></div>
+            <div id="display-switches" class="switch-stack"></div>
 
             <div id="sample-controls" class="sample-controls">
-              <label class="slider-row">
-                <div class="slider-head">
-                  <span>Exploded View</span>
-                  <span id="explode-val" class="mono">0%</span>
+              <div class="fader-block">
+                <div class="fader-head">
+                  <span>EXPLODE</span>
+                  <span id="explode-val" class="mono amber">0%</span>
                 </div>
-                <input id="explode-slider" type="range" min="0" max="100" value="0" />
-              </label>
-
-              <label class="slider-row">
-                <div class="slider-head">
-                  <span>Wheel Drive Test</span>
-                  <span id="speed-val" class="mono">0.0 km/h</span>
+                <div id="fader-explode" class="hw-fader" data-min="0" data-max="100" data-val="0" tabindex="0" role="slider" aria-label="Exploded View">
+                  <div class="hw-fader-ticks"></div>
+                  <div class="hw-fader-fill"></div>
+                  <div class="hw-fader-cap"></div>
                 </div>
-                <input id="speed-slider" type="range" min="0" max="50" value="0" />
-              </label>
+              </div>
 
-              <label class="check-row">
-                <input id="chk-sensors" type="checkbox" checked />
-                <span>Sensor FOVs</span>
-              </label>
-              <label class="check-row">
-                <input id="chk-nav2" type="checkbox" checked />
-                <span>Nav2 Footprint &amp; Inflation</span>
-              </label>
+              <div class="fader-block">
+                <div class="fader-head">
+                  <span>DRIVE RPM</span>
+                  <span id="speed-val" class="mono lime">0.0 KM/H</span>
+                </div>
+                <div id="fader-speed" class="hw-fader" data-min="0" data-max="50" data-val="0" tabindex="0" role="slider" aria-label="Wheel Drive Speed">
+                  <div class="hw-fader-ticks"></div>
+                  <div class="hw-fader-fill lime"></div>
+                  <div class="hw-fader-cap"></div>
+                </div>
+              </div>
+
+              <div id="sample-switches" class="switch-stack"></div>
             </div>
           </section>
         </aside>
 
-        <!-- Center 3D Viewport -->
-        <section id="viewport-wrap" class="viewport-wrap">
-          <div id="canvas-container"></div>
+        <!-- Center Stage: 3D Viewport + Integrated Code Visualizer/Editor -->
+        <section class="stage">
+          <div id="viewport-wrap" class="viewport-wrap">
+            <div id="canvas-container"></div>
 
-          <div id="drop-overlay" class="drop-overlay hidden">
-            <div class="drop-box">Drop .STL, .OBJ, .GLB, or .GLTF files to visualize</div>
+            <!-- Corner Reticle Markers -->
+            <div class="reticle tl"></div>
+            <div class="reticle tr"></div>
+            <div class="reticle bl"></div>
+            <div class="reticle br"></div>
+
+            <div id="drop-overlay" class="drop-overlay hidden">
+              <div class="drop-box">DROP .STL / .OBJ / .GLB / .GLTF / .URDF</div>
+            </div>
+
+            <div id="loading-overlay" class="loading-overlay">
+              <div class="loader-bar"><span></span></div>
+              <div class="mono">INITIALIZING GEOMETRY...</div>
+            </div>
+
+            <div class="hud-strip bottom-left mono">
+              <span>[LMB] ORBIT</span>
+              <span>[RMB] PAN</span>
+              <span>[WHEEL] ZOOM</span>
+              <span>[DROP] LOAD MESH/URDF</span>
+            </div>
+
+            <div class="hud-strip bottom-right mono">
+              <span id="hud-frame">Z-UP // IDLE (ON-DEMAND)</span>
+            </div>
           </div>
 
-          <div id="loading-overlay" class="loading-overlay">
-            <div class="spinner"></div>
-            <div>Loading 3D Scene...</div>
-          </div>
-
-          <div class="hud-bottom-left">
-            <span class="hud-chip">LMB: Orbit</span>
-            <span class="hud-chip">RMB: Pan</span>
-            <span class="hud-chip">Scroll: Zoom</span>
-            <span class="hud-chip">Drop .stl / .obj / .glb / .gltf</span>
-          </div>
-
-          <div class="hud-bottom-right">
-            <span id="hud-frame" class="hud-chip mono">Z-Up • Metric Grid (0.25 m)</span>
+          <!-- Code Visualizer & Live URDF Editor Dock -->
+          <div id="code-dock" class="code-dock">
+            <div class="code-bar">
+              <div class="code-tabs" role="tablist">
+                <button class="code-tab active" data-file="urdf">amr.urdf.xacro</button>
+                <button class="code-tab" data-file="gazebo">gazebo.xacro</button>
+                <button class="code-tab" data-file="nav2">nav2_params.yaml</button>
+                <button class="code-tab" data-file="sandbox">sandbox.urdf</button>
+              </div>
+              <div class="code-actions">
+                <button id="btn-render-urdf" class="hw-btn small accent hidden">RENDER URDF</button>
+                <button id="btn-edit-code" class="hw-btn small">EDIT</button>
+                <button id="btn-copy-code" class="hw-btn small">COPY</button>
+                <button id="btn-dl-code" class="hw-btn small">SAVE</button>
+              </div>
+            </div>
+            <div class="code-body">
+              <pre id="code-gutter" class="code-gutter mono" aria-hidden="true"></pre>
+              <pre id="code-view" class="code-view mono"></pre>
+              <textarea id="code-editor" class="code-editor mono hidden" spellcheck="false"></textarea>
+            </div>
           </div>
         </section>
 
-        <!-- Right Sidebar: Inspector & Measurements -->
-        <aside class="panel panel-right">
-          <section class="panel-section">
-            <h2>Object Inspector</h2>
-            <div id="inspector-card" class="inspector-card">
-              <div class="insp-badge">Scene</div>
-              <h3>3D Assembly</h3>
-              <p class="insp-desc">
-                Click any mesh to inspect its dimensions and topology, or drag and drop your own .stl, .obj, .glb, or .gltf files anywhere into the viewport.
-              </p>
-              <div class="kv-grid">
-                <div><span>Width (X)</span><strong id="dim-x">—</strong></div>
-                <div><span>Depth (Y)</span><strong id="dim-y">—</strong></div>
-                <div><span>Height (Z)</span><strong id="dim-z">—</strong></div>
-                <div><span>Triangles</span><strong id="tri-count">—</strong></div>
-              </div>
+        <!-- Right Rack: Telemetry Inspector & Downloads -->
+        <aside class="rack rack-right">
+          <section class="rack-block">
+            <div class="block-head"><span>04 // INSPECTOR</span></div>
+            <div id="inspector-card" class="inspector-card"></div>
+          </section>
+
+          <section class="rack-block">
+            <div class="block-head"><span>05 // SCENE ENVELOPE</span></div>
+            <div class="metric-grid">
+              <div class="metric-cell"><span>SPAN X</span><strong id="scene-x" class="mono">—</strong></div>
+              <div class="metric-cell"><span>SPAN Y</span><strong id="scene-y" class="mono">—</strong></div>
+              <div class="metric-cell"><span>SPAN Z</span><strong id="scene-z" class="mono">—</strong></div>
+              <div class="metric-cell"><span>TRIANGLES</span><strong id="scene-tris" class="mono">—</strong></div>
             </div>
           </section>
 
-          <section class="panel-section">
-            <h2>Scene Bounds (Total)</h2>
-            <div class="kv-grid">
-              <div><span>Bounding X</span><strong id="scene-x">—</strong></div>
-              <div><span>Bounding Y</span><strong id="scene-y">—</strong></div>
-              <div><span>Bounding Z</span><strong id="scene-z">—</strong></div>
-              <div><span>Objects</span><strong id="obj-count">0</strong></div>
-            </div>
-          </section>
-
-          <section class="panel-section">
-            <h2>Sample CAD Exports</h2>
-            <div id="mesh-links" class="mesh-links"></div>
+          <section class="rack-block">
+            <div class="block-head"><span>06 // CAD &amp; MESH EXPORTS</span></div>
+            <div id="mesh-links" class="export-list"></div>
           </section>
         </aside>
       </main>

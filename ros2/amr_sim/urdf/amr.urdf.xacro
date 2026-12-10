@@ -12,7 +12,7 @@
   <material name="pod_blue">
     <color rgba="0.18 0.48 0.90 1.0"/>
   </material>
-  <material name="bin_green">
+  <material name="payload_green">
     <color rgba="0.22 0.68 0.32 1.0"/>
   </material>
   <material name="rubber_black">
@@ -25,7 +25,7 @@
     <color rgba="0.82 0.62 0.15 1.0"/>
   </material>
 
-  <!-- Ground projection frame -->
+  <!-- Ground projection frame (inertia-free for KDL / robot_state_publisher) -->
   <link name="base_footprint"/>
 
   <joint name="base_footprint_joint" type="fixed">
@@ -34,7 +34,7 @@
     <origin xyz="0 0 0.125" rpy="0 0 0"/>
   </joint>
 
-  <!-- Main chassis + pod + bin + 4 corner casters -->
+  <!-- Main chassis + pod + payload bay -->
   <link name="base_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -55,7 +55,7 @@
       <geometry>
         <mesh filename="package://${pkg}/meshes/payload_bay.stl"/>
       </geometry>
-      <material name="bin_green"/>
+      <material name="payload_green"/>
     </visual>
 
     <!-- Simplified chassis collision box preserving 125 mm ground clearance -->
@@ -66,22 +66,8 @@
       </geometry>
     </collision>
 
-    <!-- 4x Low-friction corner caster spheres (bottom at z = -0.125 in base_link => floor z = 0) -->
-    <xacro:macro name="caster_collision" params="sx sy">
-      <collision>
-        <origin xyz="${sx * 0.320} ${sy * 0.185} -0.0625" rpy="0 0 0"/>
-        <geometry>
-          <sphere radius="0.0625"/>
-        </geometry>
-      </collision>
-    </xacro:macro>
-    <xacro:caster_collision sx="1" sy="1"/>
-    <xacro:caster_collision sx="1" sy="-1"/>
-    <xacro:caster_collision sx="-1" sy="1"/>
-    <xacro:caster_collision sx="-1" sy="-1"/>
-
-    <!-- Inertial: ~36 kg unloaded + optional payload -->
-    <xacro:property name="m_base" value="${36.0 + $(arg payload_mass)}"/>
+    <!-- Inertial: ~32 kg chassis+modules + optional payload (wheels & casters accounted separately) -->
+    <xacro:property name="m_base" value="${32.0 + $(arg payload_mass)}"/>
     <inertial>
       <origin xyz="-0.02 0.0 0.12" rpy="0 0 0"/>
       <mass value="${m_base}"/>
@@ -93,6 +79,34 @@
         izz="${m_base / 12.0 * (0.80*0.80 + 0.48*0.48)}"/>
     </inertial>
   </link>
+
+  <!-- 4x Low-friction corner caster links (bottom at z = -0.125 in base_link => floor z = 0) -->
+  <xacro:macro name="caster_wheel" params="name sx sy">
+    <link name="${name}_caster_link">
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <sphere radius="0.0625"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="1.0"/>
+        <inertia ixx="0.00156" ixy="0.0" ixz="0.0" iyy="0.00156" iyz="0.0" izz="0.00156"/>
+      </inertial>
+    </link>
+
+    <joint name="${name}_caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_caster_link"/>
+      <origin xyz="${sx * 0.320} ${sy * 0.185} -0.0625" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:caster_wheel name="front_left"  sx="1"  sy="1"/>
+  <xacro:caster_wheel name="front_right" sx="1"  sy="-1"/>
+  <xacro:caster_wheel name="rear_left"   sx="-1" sy="1"/>
+  <xacro:caster_wheel name="rear_right"  sx="-1" sy="-1"/>
 
   <!-- Active 250 mm Mid-Drive Wheels -->
   <xacro:macro name="drive_wheel" params="prefix y_offset">
@@ -123,14 +137,14 @@
       <origin xyz="0.0 ${y_offset} 0.0" rpy="0 0 0"/>
       <axis xyz="0 1 0"/>
       <limit effort="40.0" velocity="15.0"/>
-      <dynamics damping="0.2" friction="0.1"/>
+      <dynamics damping="0.25" friction="0.12"/>
     </joint>
   </xacro:macro>
 
   <xacro:drive_wheel prefix="left" y_offset="0.278"/>
   <xacro:drive_wheel prefix="right" y_offset="-0.278"/>
 
-  <!-- Unitree 4D LiDAR L2 (360 deg unobstructed tower at Z = 0.575 m from floor) -->
+  <!-- 360 deg 4D LiDAR L2 (Z = 0.575 m from floor) -->
   <link name="lidar_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -157,7 +171,7 @@
     <origin xyz="0.220 0.0 0.450" rpy="0 0 0"/>
   </joint>
 
-  <!-- Luxonis OAK-D Lite RGB-D Camera (Z = 0.350 m from floor, 10 deg downward pitch) -->
+  <!-- OAK-D Lite RGB-D Camera (Z = 0.350 m from floor, 10 deg downward pitch) -->
   <link name="camera_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -166,6 +180,12 @@
       </geometry>
       <material name="oakd_gold"/>
     </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.018 0.091 0.028"/>
+      </geometry>
+    </collision>
     <inertial>
       <mass value="0.061"/>
       <inertia ixx="0.00005" ixy="0.0" ixz="0.0" iyy="0.00005" iyz="0.0" izz="0.00005"/>
@@ -185,7 +205,7 @@
     <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
   </joint>
 
-  <!-- BNO085 9-DOF IMU mounted near CoG -->
+  <!-- 9-DOF IMU mounted near CoG -->
   <link name="imu_link">
     <inertial>
       <mass value="0.01"/>
@@ -199,7 +219,7 @@
     <origin xyz="0.0 0.0 0.085" rpy="0 0 0"/>
   </joint>
 
-  <!-- u-blox NEO-M9N GNSS Antenna -->
+  <!-- Multi-constellation GNSS Antenna -->
   <link name="gps_link">
     <inertial>
       <mass value="0.08"/>
@@ -213,7 +233,7 @@
     <origin xyz="0.120 -0.145 0.303" rpy="0 0 0"/>
   </joint>
 
-  <!-- Gazebo Harmonic plugins & sensors -->
+  <!-- Gazebo Harmonic physics, friction, & sensors -->
   <xacro:include filename="$(find ${pkg})/urdf/gazebo.xacro"/>
 
 </robot>
